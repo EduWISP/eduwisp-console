@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "eduwisp-console"
+name = "eduwisp-dashboard"
 version = "0.0.1"
-description = "EduWISP: console dei server, solo rete locale (ADR-0044)"
+description = "EduWISP: dashboard dei server, solo rete locale (ADR-0044)"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE", "NOTICE.md"]
@@ -24,14 +24,14 @@ dependencies = [
 test = ["pytest>=8", "pytest-django>=4.9"]
 
 [project.urls]
-Homepage = "https://github.com/EduWISP/eduwisp-console"
+Homepage = "https://github.com/EduWISP/eduwisp-dashboard"
 Documentation = "https://eduwisp.org/docs/"
 
 [tool.setuptools.packages.find]
-include = ["eduwisp_console*"]
+include = ["eduwisp_dashboard*"]
 
 [tool.setuptools.package-data]
-eduwisp_console = ["templates/**/*.html", "static/**/*", "locale/**/*"]
+eduwisp_dashboard = ["templates/**/*.html", "static/**/*", "locale/**/*"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "tests.settings"
@@ -49,7 +49,7 @@ select = ["E", "F", "W", "I", "B", "UP", "DJ", "S"]
 # Nei test assert e dati fittizi sono normali.
 "tests/*" = ["S101", "S105", "S106", "S603", "S607"]
 # Programmi fissi (gpgv, shred, ssh) con argomenti presi da elenchi e cartelle fisse.
-"eduwisp_console/ripristino.py" = ["S603", "S607"]
-"eduwisp_console/reinstalla.py" = ["S603", "S607"]
+"eduwisp_dashboard/ripristino.py" = ["S603", "S607"]
+"eduwisp_dashboard/reinstalla.py" = ["S603", "S607"]
 "agente/*" = ["S603", "S607"]
-"eduwisp_console/raccolta.py" = ["S603", "S607"]
+"eduwisp_dashboard/raccolta.py" = ["S603", "S607"]

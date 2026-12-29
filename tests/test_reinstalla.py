@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Michele Salerno e i contributori di EduWISP
-"""Reinstallazione dalla console (ADR-0044; analisi dei rischi R5-R9)."""
+"""Reinstallazione dalla dashboard (ADR-0044; analisi dei rischi R5-R9)."""
 
 import importlib.machinery
 import importlib.util
@@ -16,10 +16,10 @@ from django.core import mail
 from django.utils import timezone
 from eduwisp_audit.models import Action, AuditEvent
 
-from eduwisp_console import reinstalla
-from eduwisp_console.models import Reinstallazione, Server
+from eduwisp_dashboard import reinstalla
+from eduwisp_dashboard.models import Reinstallazione, Server
 
-from .test_console import CHIAVE, amministratore
+from .test_dashboard import CHIAVE, amministratore
 
 RISPOSTE = json.dumps({"eduwisp": 1, "macchine": {"demo": {"mac": ["52:54:00:aa:bb:cc"]}}}).encode()
 PASSWORD = "password-della-chiave-1"
@@ -46,9 +46,9 @@ def ambiente(tmp_path, settings, monkeypatch):
     (iso / "eduwisp-1.2.9.iso").write_bytes(b"ISO" * 1000)
     (iso / "eduwisp-1.2.9.iso.asc").write_text("-----BEGIN PGP SIGNATURE-----\nx\n")
     (iso / "senza-firma.iso").write_bytes(b"x")
-    settings.EDUWISP_CONSOLE_CHIAVI = str(chiavi)
-    settings.EDUWISP_CONSOLE_ISO = str(iso)
-    settings.EDUWISP_CONSOLE_TEMPORANEI = str(run)
+    settings.EDUWISP_DASHBOARD_CHIAVI = str(chiavi)
+    settings.EDUWISP_DASHBOARD_ISO = str(iso)
+    settings.EDUWISP_DASHBOARD_TEMPORANEI = str(run)
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     tracce = []
     monkeypatch.setattr(reinstalla, "traccia", tracce.append)
@@ -162,10 +162,10 @@ def test_esegui_solo_all_ora_e_poi_pulisce(ambiente, server):
 
 
 def test_vista_controlla_nome_e_codice(ambiente, server, client, monkeypatch):
-    from eduwisp_console import views
+    from eduwisp_dashboard import views
 
     client.force_login(admin())
-    url = f"/console/server/{server.pk}/reinstalla/"
+    url = f"/dashboard/server/{server.pk}/reinstalla/"
     assert "Scrivi il nome del server" in client.get(url).content.decode()
 
     def manda(nome, ok=True):
@@ -184,12 +184,12 @@ def test_vista_controlla_nome_e_codice(ambiente, server, client, monkeypatch):
     assert "non è quello del server" in manda("demo2").content.decode()
     assert "codice di verifica sbagliato" in manda("demo", ok=False).content.decode()
     assert not Reinstallazione.objects.exists()
-    assert AuditEvent.objects.filter(action=Action.CONSOLE_ACTION).count() == 2
+    assert AuditEvent.objects.filter(action=Action.DASHBOARD_ACTION).count() == 2
     assert manda("demo").status_code == 302
     r = Reinstallazione.objects.get()
-    html = client.get(f"/console/server/{server.pk}/azioni/").content.decode()
+    html = client.get(f"/dashboard/server/{server.pk}/azioni/").content.decode()
     assert "Annulla la reinstallazione" in html
-    assert client.post(f"/console/reinstallazioni/{r.pk}/annulla/").status_code == 302
+    assert client.post(f"/dashboard/reinstallazioni/{r.pk}/annulla/").status_code == 302
     r.refresh_from_db()
     assert r.stato == "annullata"
 
@@ -197,7 +197,7 @@ def test_vista_controlla_nome_e_codice(ambiente, server, client, monkeypatch):
 def test_vista_backup_404(ambiente, client, db):
     s = Server.objects.create(nome="bk", indirizzo="10.0.0.6", ruolo="backup", chiave_host=CHIAVE)
     client.force_login(admin())
-    assert client.get(f"/console/server/{s.pk}/reinstalla/").status_code == 404
+    assert client.get(f"/dashboard/server/{s.pk}/reinstalla/").status_code == 404
 
 
 def agente():
