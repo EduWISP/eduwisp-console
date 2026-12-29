@@ -100,10 +100,15 @@ def server(request, pk, scheda="riepilogo", errore=""):
     if scheda not in dict(_schede(s)):
         raise Http404
     u = s.ultima
-    siti, errore_siti = [], ""
+    siti, errore_siti, autorizzati = [], "", []
     if scheda == "gestione" and "proxy" in gestione.disponibili(s):
         try:
             siti = gestione.siti_proxy(s)
+        except (gestione.Errore, OSError, ValueError) as e:
+            errore_siti = str(e)
+    if scheda == "gestione" and "backup" in gestione.disponibili(s):
+        try:
+            autorizzati, _ = gestione.server_backup(s)
         except (gestione.Errore, OSError, ValueError) as e:
             errore_siti = str(e)
     return _pagina(
@@ -119,6 +124,8 @@ def server(request, pk, scheda="riepilogo", errore=""):
             "schede": _schede(s),
             "funzioni": gestione.disponibili(s),
             "siti": siti,
+            "autorizzati": autorizzati,
+            "ha_backup": gestione.il_backup() is not None,
             "errore": errore or errore_siti,
             "azioni": [(t, TipoAzione(t).label) for t in AZIONI_PER_RUOLO.get(s.ruolo, [])],
             "storia": s.azioni.select_related("chiesta_da")[:20] if scheda == "azioni" else [],
@@ -416,6 +423,45 @@ def gestione_certificato(request, pk):
     try:
         _codice_giusto(request.user, request.POST.get("codice", ""))
         messaggio = gestione.certificato(s, comando, request.POST.get("email", ""))
+    except (gestione.Errore, OSError) as e:
+        _esito_gestione(request, s, voce, str(e))
+        return server(request, pk, "gestione", errore=str(e))
+    _esito_gestione(request, s, voce, "")
+    messages.success(request, messaggio or "Fatto.")
+    return redirect("eduwisp_dashboard:server_scheda", s.pk, "gestione")
+
+
+@_amministratore
+@require_POST
+def gestione_backup(request, pk):
+    """Toglie l'accesso al backup di un server aggiunto dalla dashboard. L'archivio resta."""
+    s = get_object_or_404(Server, pk=pk, attivo=True, ruolo="backup")
+    nome = request.POST.get("name", "").strip()
+    voce = "backup: togli accesso"
+    try:
+        _codice_giusto(request.user, request.POST.get("codice", ""))
+        if request.POST.get("conferma", "").strip() != nome:
+            raise gestione.Errore("il nome scritto non è quello del server")
+        messaggio = gestione.togli_dal_backup(s, nome)
+    except (gestione.Errore, OSError) as e:
+        _esito_gestione(request, s, voce, str(e), collegato=nome)
+        return server(request, pk, "gestione", errore=str(e))
+    _esito_gestione(request, s, voce, "", collegato=nome)
+    messages.success(request, messaggio or "Fatto.")
+    return redirect("eduwisp_dashboard:server_scheda", s.pk, "gestione")
+
+
+@_amministratore
+@require_POST
+def gestione_collega(request, pk):
+    """Collega al backup un server appena installato: chiave, archivio, log (ADR-0044)."""
+    s = get_object_or_404(Server, pk=pk, attivo=True, ruolo="server")
+    voce = "collega al backup"
+    try:
+        _codice_giusto(request.user, request.POST.get("codice", ""))
+        if request.POST.get("conferma", "").strip() != s.nome:
+            raise gestione.Errore("il nome scritto non è quello del server")
+        messaggio = gestione.collega_al_backup(s, request.POST.get("quota", "50G").strip())
     except (gestione.Errore, OSError) as e:
         _esito_gestione(request, s, voce, str(e))
         return server(request, pk, "gestione", errore=str(e))

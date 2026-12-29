@@ -129,6 +129,8 @@ FILE_CHIAVI = {
     "ripristina": "chiave-ripristina",
     "gestione-proxy": "chiave-gestione-proxy",
     "gestione-certificato": "chiave-gestione-certificato",
+    "gestione-backup": "chiave-gestione-backup",
+    "gestione-collega": "chiave-gestione-collega",
 }
 
 
