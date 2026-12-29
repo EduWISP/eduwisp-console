@@ -15,11 +15,13 @@
 <button type="submit">Annulla la reinstallazione</button></form>
 {% endif %}{% endfor %}
 {% if d.ultimo_aggiornamento.esito %}<p>Ultimo aggiornamento dei pacchetti: {% if d.ultimo_aggiornamento.esito == "success" %}<span class="stato verde">riuscito</span>{% elif d.ultimo_aggiornamento.esito == "in corso" %}in corso{% else %}<span class="stato rosso">{{ d.ultimo_aggiornamento.esito }}</span>{% endif %} {{ d.ultimo_aggiornamento.fine }}</p>{% endif %}
+<h2>Azioni fatte</h2>
 <table><thead><tr><th>Quando</th><th>Azione</th><th>Chi</th><th>Esito</th></tr></thead><tbody>
 {% for a in storia %}<tr><td>{{ a.chiesta_il|date:"j M Y H:i" }}</td><td>{{ a.get_tipo_display }}</td><td>{{ a.chiesta_da|default:"—" }}</td><td>{% if a.riuscita %}<span class="stato verde">{{ a.esito }}</span>{% else %}<span class="stato rosso">{{ a.esito }}</span>{% endif %} <span class="nota">{{ a.messaggio }}</span></td></tr>
 {% empty %}<tr><td colspan="4">Nessuna azione su questo server.</td></tr>{% endfor %}
 </tbody></table>
-{% if reinstallazioni %}<table><thead><tr><th>Reinstallazione</th><th>ISO</th><th>Chi</th><th>Stato</th></tr></thead><tbody>
+{% if reinstallazioni %}<h2>Reinstallazioni</h2>
+<table><thead><tr><th>Chiesta il</th><th>ISO</th><th>Chi</th><th>Stato</th></tr></thead><tbody>
 {% for r in reinstallazioni %}<tr><td>{{ r.chiesta_il|date:"j M Y H:i" }}</td><td>{{ r.iso }}</td><td>{{ r.chiesta_da|default:"—" }}</td><td>{% if r.stato == "avviata" %}<span class="stato verde">{{ r.get_stato_display }}</span>{% elif r.stato == "errore" %}<span class="stato rosso">{{ r.get_stato_display }}</span>{% else %}{{ r.get_stato_display }}{% endif %} <span class="nota">{{ r.messaggio }}</span></td></tr>{% endfor %}
 </tbody></table>{% endif %}
 {% elif not u %}<p>Stato mai letto.</p>
