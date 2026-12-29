@@ -74,3 +74,4 @@ a.pulsante:focus { outline: 3px solid #f2b400; outline-offset: 2px; }
 .pagina-sola { max-width: 28rem; margin: 3rem auto; padding: 0 1rem; }
 .pagina-sola input { display: block; width: 100%; margin: .3rem 0 1rem; padding: .5rem; }
 .azioni { margin-bottom: 1rem; }
+.conferma a { margin-left: 1rem; }
