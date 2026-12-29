@@ -51,5 +51,6 @@ select = ["E", "F", "W", "I", "B", "UP", "DJ", "S"]
 # Programmi fissi (gpgv, shred, ssh) con argomenti presi da elenchi e cartelle fisse.
 "eduwisp_dashboard/ripristino.py" = ["S603", "S607"]
 "eduwisp_dashboard/reinstalla.py" = ["S603", "S607"]
+"eduwisp_dashboard/gestione.py" = ["S603", "S607"]
 "agente/*" = ["S603", "S607"]
 "eduwisp_dashboard/raccolta.py" = ["S603", "S607"]

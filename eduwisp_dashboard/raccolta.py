@@ -127,6 +127,8 @@ FILE_CHIAVI = {
     "certificato": "chiave-certificato",
     "reinstalla": "chiave-reinstalla",
     "ripristina": "chiave-ripristina",
+    "gestione-proxy": "chiave-gestione-proxy",
+    "gestione-certificato": "chiave-gestione-certificato",
 }
 
 

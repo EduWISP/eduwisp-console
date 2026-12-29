@@ -2,6 +2,8 @@
 
 ## Non rilasciato / Unreleased
 
+- **Scheda «Gestione»** (ADR-0044, «tutto dalla dashboard», primo passo): le funzioni del pannello di gestione dalla dashboard. Sul proxy elenco, aggiunta e rimozione dei siti pubblicati; sui server di scuola e famiglia rinnovo e richiesta del certificato a Let's Encrypt. Nuovo agente `eduwisp-gestione`, una chiave per funzione (`chiave-gestione-proxy`, `chiave-gestione-certificato`), che passa la richiesta agli stessi servizi del pannello. Ogni modifica chiede il codice di verifica e resta nel registro e nei log di sicurezza. / *“Management” tab: panel functions from the dashboard.*
+
 - **La console diventa «Dashboard dei server»**, anche nei nomi tecnici: modulo `eduwisp_dashboard`, pacchetto e repository `eduwisp-dashboard`, impostazioni `EDUWISP_DASHBOARD_*`, indirizzi `/dashboard/`, cartella degli agenti `/var/lib/eduwisp-dashboard`. Voci del registro `dashboard_view` e `dashboard_action`. / *The console becomes the “Server dashboard”, technical names included.*
 
 ## Non rilasciato / Unreleased
