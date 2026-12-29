@@ -18,7 +18,7 @@
 <table><tbody>
   <tr><th>Nome</th><td>{{ d.nome }}</td></tr>
   <tr><th>Versione installata</th><td>{{ d.versione_iso|default:"—" }}</td></tr>
-  <tr><th>Acceso da</th><td>{% widthratio d.acceso_da_s 86400 1 %} giorni</td></tr>
+  <tr><th>Acceso da</th><td>{% widthratio d.acceso_da_s 86400 1 as gg %}{{ gg }} giorn{{ gg|pluralize:"o,i" }}</td></tr>
   <tr><th>Riavvio richiesto</th><td>{{ d.riavvio_richiesto|yesno:"sì,no" }}</td></tr>
   <tr><th>Letto il</th><td>{{ u.letta_il|date:"j M Y H:i" }}</td></tr>
 </tbody></table>

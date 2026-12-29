@@ -1,6 +1,6 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 <h1>Tutti i server</h1>
-<form method="post" action="{% url 'eduwisp_console:leggi_ora' %}">{% csrf_token %}<button>Leggi lo stato adesso</button></form>
+<form class="azioni" method="post" action="{% url 'eduwisp_console:leggi_ora' %}">{% csrf_token %}<button>Leggi lo stato adesso</button></form>
 <table>
   <thead><tr><th>Server</th><th>Ruolo</th><th>Stato</th><th>Ultima lettura</th></tr></thead>
   <tbody>
