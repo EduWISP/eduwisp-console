@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Michele Salerno e i contributori di EduWISP
 """Server gestiti dalla console e letture del loro stato (ADR-0044, punto 4)."""
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
@@ -42,6 +43,60 @@ class Server(models.Model):
     @property
     def ultima(self):
         return self.letture.order_by("-letta_il").first()
+
+
+class TipoAzione(models.TextChoices):
+    AGGIORNA = "aggiorna", "Aggiorna i pacchetti"
+    BACKUP = "backup", "Backup adesso"
+    CERTIFICATO = "certificato", "Ricarica il certificato"
+
+
+# Quali azioni hanno senso per ogni ruolo. Il server di backup non fa backup di sé dalla
+# console e il suo archivio non si tocca mai da qui (R7).
+AZIONI_PER_RUOLO = {
+    Ruolo.SERVER: [TipoAzione.AGGIORNA, TipoAzione.BACKUP, TipoAzione.CERTIFICATO],
+    Ruolo.BACKUP: [TipoAzione.AGGIORNA],
+    Ruolo.PROXY: [TipoAzione.AGGIORNA, TipoAzione.CERTIFICATO],
+}
+
+SPIEGAZIONE = {
+    TipoAzione.AGGIORNA: (
+        "Scarica e installa gli aggiornamenti dei pacchetti, come fanno ogni notte gli "
+        "aggiornamenti automatici. Il server resta acceso; se serve un riavvio, lo vedrai nel "
+        "riepilogo e lo farai tu quando la scuola è chiusa."
+    ),
+    TipoAzione.BACKUP: (
+        "Fa subito una copia dei dati sul server di backup, oltre a quella notturna. "
+        "Nessun archivio viene cancellato."
+    ),
+    TipoAzione.CERTIFICATO: (
+        "Ricarica il server web per usare il certificato appena depositato. Se la "
+        "configurazione ha un errore, non ricarica niente e lo dice."
+    ),
+}
+
+
+class Azione(models.Model):
+    server = models.ForeignKey(Server, on_delete=models.CASCADE, related_name="azioni")
+    tipo = models.CharField(max_length=20, choices=TipoAzione.choices)
+    chiesta_da = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    chiesta_il = models.DateTimeField(auto_now_add=True)
+    esito = models.CharField(max_length=30, blank=True)
+    messaggio = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        verbose_name = "azione"
+        verbose_name_plural = "azioni"
+        ordering = ["-chiesta_il"]
+
+    def __str__(self):
+        return f"{self.server} · {self.get_tipo_display()} · {self.chiesta_il:%Y-%m-%d %H:%M}"
+
+    @property
+    def riuscita(self):
+        return self.esito in ("avviata", "fatta")
 
 
 class Lettura(models.Model):

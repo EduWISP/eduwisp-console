@@ -5,7 +5,15 @@
   <a role="tab" data-frammento aria-selected="{% if scheda == chiave %}true{% else %}false{% endif %}" href="{% url 'eduwisp_console:server_scheda' s.pk chiave %}">{{ nome }}</a>
 {% endfor %}
 </div>
-{% if not u %}<p>Stato mai letto.</p>
+{% if scheda == "azioni" %}
+<p>Ogni azione chiede una conferma e resta scritta nel registro. Nessuna azione cancella dati o backup.</p>
+<p>{% for t, nome in azioni %}<a class="pulsante" data-frammento href="{% url 'eduwisp_console:azione' s.pk t %}">{{ nome }}</a> {% endfor %}</p>
+{% if d.ultimo_aggiornamento.esito %}<p>Ultimo aggiornamento dei pacchetti: {% if d.ultimo_aggiornamento.esito == "success" %}<span class="stato verde">riuscito</span>{% elif d.ultimo_aggiornamento.esito == "in corso" %}in corso{% else %}<span class="stato rosso">{{ d.ultimo_aggiornamento.esito }}</span>{% endif %} {{ d.ultimo_aggiornamento.fine }}</p>{% endif %}
+<table><thead><tr><th>Quando</th><th>Azione</th><th>Chi</th><th>Esito</th></tr></thead><tbody>
+{% for a in storia %}<tr><td>{{ a.chiesta_il|date:"j M Y H:i" }}</td><td>{{ a.get_tipo_display }}</td><td>{{ a.chiesta_da|default:"—" }}</td><td>{% if a.riuscita %}<span class="stato verde">{{ a.esito }}</span>{% else %}<span class="stato rosso">{{ a.esito }}</span>{% endif %} <span class="nota">{{ a.messaggio }}</span></td></tr>
+{% empty %}<tr><td colspan="4">Nessuna azione su questo server.</td></tr>{% endfor %}
+</tbody></table>
+{% elif not u %}<p>Stato mai letto.</p>
 {% elif not u.ok %}<p class="stato rosso">Non raggiungibile alla lettura del {{ u.letta_il|date:"j M H:i" }}: {{ u.errore }}</p>
 {% elif scheda == "riepilogo" %}
 <div class="riquadri">

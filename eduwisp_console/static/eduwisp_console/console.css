@@ -55,6 +55,9 @@ button { font: inherit; font-weight: 600; padding: .45rem 1rem; border: 0; borde
   background: var(--accento); color: #fff; cursor: pointer; }
 button.secondario { background: #fff; color: var(--accento); border: 1px solid var(--accento); }
 button:focus { outline: 3px solid #f2b400; outline-offset: 2px; }
+a.pulsante { display: inline-block; font-weight: 600; padding: .45rem 1rem; border-radius: 6px;
+  background: var(--accento); color: #fff; text-decoration: none; margin: 0 .4rem .4rem 0; }
+a.pulsante:focus { outline: 3px solid #f2b400; outline-offset: 2px; }
 .in-riga { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0; }
 .attivita { border-top: 1px solid var(--bordo); padding: .6rem 1.5rem 1rem; background: var(--fondo); }
 .attivita h2 { margin-top: 0; }
@@ -71,3 +74,4 @@ button:focus { outline: 3px solid #f2b400; outline-offset: 2px; }
 .pagina-sola { max-width: 28rem; margin: 3rem auto; padding: 0 1rem; }
 .pagina-sola input { display: block; width: 100%; margin: .3rem 0 1rem; padding: .5rem; }
 .azioni { margin-bottom: 1rem; }
+.conferma a { margin-left: 1rem; }
