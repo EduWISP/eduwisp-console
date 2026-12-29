@@ -22,10 +22,12 @@ from eduwisp_users.web_due_passaggi import LoginConCodice
 
 from . import raccolta
 from . import reinstalla as reinstallazione
+from . import ripristino as ripristini
 from .models import (
     AZIONI_PER_RUOLO,
     SPIEGAZIONE,
     Reinstallazione,
+    Ripristino,
     Server,
     StatoReinstallazione,
     TipoAzione,
@@ -107,6 +109,10 @@ def server(request, pk, scheda="riepilogo"):
             "storia": s.azioni.select_related("chiesta_da")[:20] if scheda == "azioni" else [],
             "si_reinstalla": s.ruolo in reinstallazione.RUOLI,
             "reinstallazioni": s.reinstallazioni.select_related("chiesta_da", "chiusa_da")[:10]
+            if scheda == "azioni"
+            else [],
+            "si_ripristina": s.ruolo in ripristini.RUOLI,
+            "ripristini": s.ripristini.select_related("chiesto_da", "chiuso_da")[:10]
             if scheda == "azioni"
             else [],
         },
@@ -240,4 +246,87 @@ def annulla_reinstallazione(request, pk):
             server=r.server.nome,
         )
         messages.success(request, f"Reinstallazione di {r.server.nome} annullata.")
+    return redirect("eduwisp_console:server_scheda", r.server.pk, "azioni")
+
+
+@_amministratore
+def ripristina(request, pk):
+    """Ripristino da un backup scelto dall'elenco del server: nome scritto a mano, nuovo codice."""
+    s = get_object_or_404(Server, pk=pk, attivo=True)
+    if s.ruolo not in ripristini.RUOLI:
+        raise Http404
+    errore = ""
+    if request.method == "POST":
+        backup = request.POST.get("backup", "")
+        try:
+            if request.POST.get("nome", "").strip() != s.nome:
+                raise reinstallazione.Errore("il nome scritto non è quello del server")
+            try:
+                ok = due_passaggi.verifica(request.user, request.POST.get("codice", ""))
+            except due_passaggi.Bloccata:
+                raise reinstallazione.Errore("verifica bloccata per troppi errori") from None
+            if not ok:
+                raise reinstallazione.Errore("codice di verifica sbagliato")
+            r = ripristini.programma(s, request.user, backup)
+        except reinstallazione.Errore as e:
+            errore = str(e)
+            record(
+                Action.CONSOLE_ACTION,
+                actor=request.user,
+                azione="ripristino rifiutato",
+                server=s.nome,
+                motivo=errore,
+            )
+            reinstallazione.traccia(
+                f"ripristino rifiutato: server={s.nome} da={request.user} motivo={errore}"
+            )
+        else:
+            record(
+                Action.CONSOLE_ACTION,
+                actor=request.user,
+                azione="ripristino programmato",
+                server=s.nome,
+                backup=r.backup,
+                parte_il=r.parte_il.isoformat(),
+            )
+            messages.warning(
+                request,
+                f"Ripristino di {s.nome} dal backup {r.backup} alle "
+                f"{timezone.localtime(r.parte_il):%H:%M}: fino ad allora puoi annullarlo "
+                "qui sotto.",
+            )
+            return redirect("eduwisp_console:server_scheda", s.pk, "azioni")
+    try:
+        elenco, errore_elenco = ripristini.elenco(s), ""
+    except (reinstallazione.Errore, OSError, ValueError) as e:
+        elenco, errore_elenco = [], str(e)
+    return _pagina(
+        request,
+        "eduwisp_console/_ripristina.html",
+        {
+            "oggetto": "server",
+            "s": s,
+            "elenco": elenco,
+            "errore": errore or errore_elenco,
+            "minuti": int(reinstallazione.ATTESA.total_seconds() // 60),
+        },
+    )
+
+
+@_amministratore
+@require_POST
+def annulla_ripristino(request, pk):
+    r = get_object_or_404(Ripristino, pk=pk, stato=StatoReinstallazione.IN_ATTESA)
+    try:
+        ripristini.annulla(r, request.user)
+    except reinstallazione.Errore as e:
+        messages.error(request, str(e))
+    else:
+        record(
+            Action.CONSOLE_ACTION,
+            actor=request.user,
+            azione="ripristino annullato",
+            server=r.server.nome,
+        )
+        messages.success(request, f"Ripristino di {r.server.nome} annullato.")
     return redirect("eduwisp_console:server_scheda", r.server.pk, "azioni")

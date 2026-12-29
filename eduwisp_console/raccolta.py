@@ -41,6 +41,8 @@ def pulisci(d) -> dict:
     agg = d.get("aggiornamenti") if isinstance(d.get("aggiornamenti"), dict) else {}
     ua = d.get("ultimo_aggiornamento")
     ua = ua if isinstance(ua, dict) else {}
+    ur = d.get("ultimo_ripristino")
+    ur = ur if isinstance(ur, dict) else {}
     return {
         "agente": _intero(d.get("agente")),
         "nome": _testo(d.get("nome"), 100),
@@ -86,6 +88,11 @@ def pulisci(d) -> dict:
             "esito": _testo(ua.get("esito"), 30),
             "fine": _testo(ua.get("fine"), 60),
         },
+        "ultimo_ripristino": {
+            "esito": _testo(ur.get("esito"), 30),
+            "fine": _testo(ur.get("fine"), 60),
+            "backup": _testo(ur.get("backup"), 100),
+        },
     }
 
 
@@ -119,6 +126,7 @@ FILE_CHIAVI = {
     "backup": "chiave-backup",
     "certificato": "chiave-certificato",
     "reinstalla": "chiave-reinstalla",
+    "ripristina": "chiave-ripristina",
 }
 
 
