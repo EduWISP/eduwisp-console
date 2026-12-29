@@ -148,3 +148,30 @@ class Reinstallazione(models.Model):
 
     def __str__(self):
         return f"{self.server} · {self.chiesta_il:%Y-%m-%d %H:%M} · {self.get_stato_display()}"
+
+
+class Ripristino(models.Model):
+    """Ripristino da un backup chiesto dalla console: parte dopo ATTESA, annullabile (R6)."""
+
+    server = models.ForeignKey(Server, on_delete=models.CASCADE, related_name="ripristini")
+    backup = models.CharField(max_length=100)
+    chiesto_da = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    chiesto_il = models.DateTimeField(auto_now_add=True)
+    parte_il = models.DateTimeField()
+    stato = models.CharField(
+        max_length=20, choices=StatoReinstallazione.choices, default=StatoReinstallazione.IN_ATTESA
+    )
+    chiuso_da = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    messaggio = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        verbose_name = "ripristino"
+        verbose_name_plural = "ripristini"
+        ordering = ["-chiesto_il"]
+
+    def __str__(self):
+        return f"{self.server} · {self.backup} · {self.get_stato_display()}"

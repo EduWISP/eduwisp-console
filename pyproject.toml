@@ -49,6 +49,7 @@ select = ["E", "F", "W", "I", "B", "UP", "DJ", "S"]
 # Nei test assert e dati fittizi sono normali.
 "tests/*" = ["S101", "S105", "S106", "S603", "S607"]
 # Programmi fissi (gpgv, shred, ssh) con argomenti presi da elenchi e cartelle fisse.
+"eduwisp_console/ripristino.py" = ["S603", "S607"]
 "eduwisp_console/reinstalla.py" = ["S603", "S607"]
 "agente/*" = ["S603", "S607"]
 "eduwisp_console/raccolta.py" = ["S603", "S607"]

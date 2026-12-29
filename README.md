@@ -35,6 +35,16 @@ questo codice ne segue le regole.
 - Chiavi private sulla console: `/etc/eduwisp-console/chiave-stato`, `chiave-aggiorna`,
   `chiave-backup`, `chiave-certificato` (cartella in `EDUWISP_CONSOLE_CHIAVI`).
 
+## Ripristino da un backup
+
+Solo server di scuola o famiglia. Dalla scheda Azioni → *Ripristina da un backup…*: si sceglie il
+backup dall'elenco che il server legge dal suo archivio, si scrive a mano il nome del server e si
+dà un **nuovo codice** di verifica. Parte dopo 10 minuti, annullabile, con email obbligatoria e
+voce nei log di sicurezza. Sul server la chiave «ripristina» lancia solo `eduwisp-ripristina`,
+che accetta un nome solo se è nell'archivio e passa il lavoro a `eduwisp-backup ripristina`:
+copia dello stato attuale, manutenzione, ripristino di database, chiavi dell'istanza, `media` e
+`privato`, migrazioni, verifica, e ritorno allo stato di prima se qualcosa va storto.
+
 ## Passo 3: reinstallazione
 
 Solo server di scuola o famiglia e proxy; **mai il server di backup** (R7). Dalla scheda Azioni:

@@ -19,5 +19,11 @@ urlpatterns = [
         views.annulla_reinstallazione,
         name="annulla_reinstallazione",
     ),
+    path("console/server/<int:pk>/ripristina/", views.ripristina, name="ripristina"),
+    path(
+        "console/ripristini/<int:pk>/annulla/",
+        views.annulla_ripristino,
+        name="annulla_ripristino",
+    ),
     path("console/server/<int:pk>/<slug:scheda>/", views.server, name="server_scheda"),
 ]
