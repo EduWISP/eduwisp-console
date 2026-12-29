@@ -4,6 +4,7 @@
 
 - Siti pubblicati dal proxy: elenco, aggiunta, rimozione.
 - Certificato HTTPS dei server di scuola e famiglia: rinnovo, richiesta a Let's Encrypt.
+- Server autorizzati sul backup, e collegamento di un server nuovo al backup (archivio e log).
 
 Ogni funzione ha la sua chiave (R5), legata sul server al solo comando
 ``eduwisp-gestione <funzione>``. Il server passa la richiesta agli stessi servizi del pannello,
@@ -15,9 +16,15 @@ import re
 import subprocess
 
 from . import raccolta
-from .models import Ruolo
+from .models import Ruolo, Server
 
-FUNZIONI = {"proxy": (Ruolo.PROXY,), "certificato": (Ruolo.SERVER,)}
+FUNZIONI = {
+    "proxy": (Ruolo.PROXY,),
+    "certificato": (Ruolo.SERVER,),
+    "backup": (Ruolo.BACKUP,),
+    "collega": (Ruolo.SERVER,),
+}
+QUOTA = re.compile(r"\A[1-9][0-9]{0,4}G\Z")
 NOME_SITO = re.compile(r"\A[a-z0-9][a-z0-9_]{0,62}\Z")
 DOMINIO = re.compile(
     r"\A[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+\Z"
@@ -58,7 +65,7 @@ def chiedi(server, funzione, richiesta, invia=None):
             raise Errore("risposta del server non valida") from None
     if not isinstance(d, dict) or d.get("azione") != "gestione" or d.get("funzione") != funzione:
         raise Errore("risposta del server non valida")
-    if d.get("esito") not in ("elenco", "fatta"):
+    if d.get("esito") not in ("elenco", "fatta", "pronto"):
         raise Errore(str(d.get("messaggio") or d.get("esito") or "operazione non riuscita")[:300])
     return d
 
@@ -111,3 +118,73 @@ def certificato(server, comando, email="", invia=None):
     if comando == "letsencrypt":
         richiesta["email"] = email.strip()
     return str(chiedi(server, "certificato", richiesta, invia).get("messaggio", ""))
+
+
+def il_backup():
+    """Il server di backup della dashboard: ce n'è uno solo."""
+    return Server.objects.filter(ruolo=Ruolo.BACKUP, attivo=True).first()
+
+
+def server_backup(backup, invia=None):
+    """Elenco dei server autorizzati sul backup, e i dati per collegarne uno nuovo."""
+    d = chiedi(backup, "backup", {"comando": "elenco"}, invia)
+    elenco = [
+        x for x in d.get("server") or [] if isinstance(x, dict) and isinstance(x.get("name"), str)
+    ]
+    return elenco[:200], d
+
+
+def togli_dal_backup(backup, nome, invia=None):
+    return str(
+        chiedi(backup, "backup", {"comando": "rimuovi", "name": nome}, invia).get("messaggio", "")
+    )
+
+
+def collega_al_backup(server, quota="50G", invia=None):
+    """Prepara chiave e certificato sul server, li autorizza sul backup, poi punta archivio e log
+    al backup. Se l'ultimo passo non riesce, toglie di nuovo l'accesso dal backup."""
+    if not QUOTA.match(quota):
+        raise Errore("quota non valida (per esempio 50G)")
+    backup = il_backup()
+    if backup is None:
+        raise Errore("nella dashboard non c'è un server di backup")
+    elenco, info = server_backup(backup, invia)
+    if any(x.get("name") == server.nome for x in elenco):
+        raise Errore("il server è già autorizzato sul backup: togli prima il vecchio accesso")
+    p = chiedi(server, "collega", {"comando": "prepara"}, invia)
+    chiedi(
+        backup,
+        "backup",
+        {
+            "comando": "aggiungi",
+            "name": server.nome,
+            "address": server.indirizzo,
+            "key": p.get("key", ""),
+            "log_fingerprint": p.get("log_fingerprint", ""),
+            "quota": quota,
+        },
+        invia,
+    )
+    try:
+        d = chiedi(
+            server,
+            "collega",
+            {
+                "comando": "applica",
+                "name": server.nome,
+                "address": backup.indirizzo,
+                "port": backup.porta,
+                "root": info.get("radice", ""),
+                "host_key": backup.chiave_host,
+                "log_fingerprint": info.get("impronta_log", ""),
+                "log_port": info.get("porta_log", 6514),
+            },
+            invia,
+        )
+    except Errore:
+        try:
+            togli_dal_backup(backup, server.nome, invia)
+        except Errore:
+            pass
+        raise
+    return str(d.get("messaggio", ""))

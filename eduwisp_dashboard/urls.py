@@ -31,5 +31,13 @@ urlpatterns = [
         views.gestione_certificato,
         name="gestione_certificato",
     ),
+    path(
+        "dashboard/server/<int:pk>/gestione/backup/", views.gestione_backup, name="gestione_backup"
+    ),
+    path(
+        "dashboard/server/<int:pk>/gestione/collega/",
+        views.gestione_collega,
+        name="gestione_collega",
+    ),
     path("dashboard/server/<int:pk>/<slug:scheda>/", views.server, name="server_scheda"),
 ]

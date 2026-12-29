@@ -59,6 +59,30 @@
 <label>Codice di verifica <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
 <button type="submit">Aggiungi il sito</button></form>
 {% endif %}
+{% if "backup" in funzioni %}
+<h2>Server autorizzati sul backup</h2>
+<p class="nota">Ogni server può solo aggiungere backup al proprio archivio e mandare i log di sicurezza. Per collegarne uno nuovo, apri la sua scheda Gestione.</p>
+<table><thead><tr><th>Server</th><th>Indirizzo</th><th>Quota</th><th>Aggiunto da</th><th></th></tr></thead><tbody>
+{% for x in autorizzati %}<tr><td>{{ x.name }}</td><td>{{ x.address }}</td><td>{{ x.quota|default:"" }}</td><td>{% if x.dalla_dashboard %}dashboard{% else %}Ansible{% endif %}</td>
+<td>{% if x.dalla_dashboard %}<details><summary>Togli l'accesso…</summary>
+<form class="lungo" method="post" action="{% url 'eduwisp_dashboard:gestione_backup' s.pk %}">{% csrf_token %}
+<input type="hidden" name="name" value="{{ x.name }}">
+<p class="nota">L'archivio resta sul backup: si toglie solo la possibilità di scriverci e di mandare log.</p>
+<label>Scrivi il nome del server: <strong>{{ x.name }}</strong> <input name="conferma" autocomplete="off" required></label>
+<label>Codice di verifica <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+<button type="submit" class="pericolo">Togli l'accesso</button></form></details>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5">{% if errore %}Elenco non disponibile.{% else %}Nessun server autorizzato.{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+{% if "collega" in funzioni and ha_backup %}
+<h2>Collega al backup</h2>
+<p>Per un server appena installato: crea sul server la chiave del backup e il certificato dei log, li autorizza sul server di backup, poi manda lì gli archivi (cifrati, in sola aggiunta) e i log di sicurezza. Parte subito un primo backup.</p>
+<form class="lungo" method="post" action="{% url 'eduwisp_dashboard:gestione_collega' s.pk %}">{% csrf_token %}
+<label>Spazio massimo sul backup <input name="quota" value="50G" required pattern="[1-9][0-9]{0,4}G"></label>
+<label>Scrivi il nome del server: <strong>{{ s.nome }}</strong> <input name="conferma" autocomplete="off" required></label>
+<label>Codice di verifica <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+<button type="submit">Collega al backup</button></form>
+{% endif %}
 {% if "certificato" in funzioni %}
 <h2>Certificato HTTPS</h2>
 <p class="nota">Se i certificati arrivano da fuori (per esempio un certificato wildcard distribuito con Ansible), qui non serve fare niente: dopo il deposito basta «Ricarica il certificato» nella scheda Azioni.</p>
