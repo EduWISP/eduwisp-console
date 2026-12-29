@@ -127,7 +127,7 @@ def test_viste_proxy(ambiente, client, monkeypatch):
     p = crea("proxy", "proxy.esempio.org")
     client.force_login(amministratore())
     html = client.get(f"/dashboard/server/{p.pk}/gestione/").content.decode()
-    assert "demo.esempio.org" in html and "Aggiungi un sito" in html
+    assert "<td>demo</td>" in html and "Aggiungi un sito" in html
     url = f"/dashboard/server/{p.pk}/gestione/proxy/"
     monkeypatch.setattr(views.due_passaggi, "verifica", lambda u, c: False)
     r = client.post(
