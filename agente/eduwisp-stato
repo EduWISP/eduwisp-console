@@ -101,32 +101,17 @@ def backup(units_testo):
     return out[:20]
 
 
-def unita(nome):
-    """Ultimo esito di un'unità lanciata dalla console (vuoto se non c'è)."""
-    p = dict(
-        x.split("=", 1)
-        for x in _esegui(
-            "systemctl",
-            "show",
-            nome,
-            "-p",
-            "LoadState",
-            "-p",
-            "Result",
-            "-p",
-            "ActiveState",
-            "-p",
-            "ExecMainExitTimestamp",
-            "-p",
-            "InactiveEnterTimestamp",
-        ).splitlines()
-        if "=" in x
-    )
-    if p.get("LoadState") != "loaded":
+def ultimo_aggiornamento():
+    """Esito dell'ultimo aggiornamento chiesto dalla console, scritto dall'unità alla fine."""
+    attivo = _esegui(
+        "systemctl", "show", "eduwisp-console-aggiorna.service", "-p", "ActiveState", "--value"
+    ).strip()
+    if attivo in ("activating", "active"):
+        return {"esito": "in corso", "fine": ""}
+    parti = _leggi("/var/lib/eduwisp-console/aggiorna").split(" ", 1)
+    if not parti[0]:
         return {}
-    esito = "in corso" if p.get("ActiveState") in ("activating", "active") else p.get("Result", "")
-    fine = p.get("ExecMainExitTimestamp") or p.get("InactiveEnterTimestamp", "")
-    return {"esito": esito, "fine": fine}
+    return {"esito": parti[0], "fine": parti[1] if len(parti) > 1 else ""}
 
 
 def certificati(nginx_testo):
@@ -185,7 +170,7 @@ def stato():
             _esegui("apt-get", "-s", "-o", "Debug::NoLocking=1", "upgrade", timeout=60)
         ),
         "riavvio_richiesto": os.path.exists("/run/reboot-required"),
-        "ultimo_aggiornamento": unita("eduwisp-console-aggiorna.service"),
+        "ultimo_aggiornamento": ultimo_aggiornamento(),
         "letto_il": int(time.time()),
     }
 
