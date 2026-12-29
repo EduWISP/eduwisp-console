@@ -1,0 +1,8 @@
+{% extends "eduwisp_console/pagina.html" %}
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% block title %}Verifica in due passaggi{% endblock %}
+{% block content %}
+<h1>Serve la verifica in due passaggi</h1>
+<p>La console gestisce tutti i server: si entra solo con la verifica in due passaggi attiva.</p>
+{% url 'eduwisp_users:sicurezza' as sicurezza %}{% if sicurezza %}<p><a href="{{ sicurezza }}">Attivala adesso</a></p>{% endif %}
+{% endblock %}

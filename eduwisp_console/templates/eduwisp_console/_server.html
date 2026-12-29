@@ -1,0 +1,42 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+<h1>{{ s.nome }} <span class="nota">{{ s.get_ruolo_display }} · {{ s.indirizzo }}</span></h1>
+<div class="schede" role="tablist">
+{% for chiave, nome in schede %}
+  <a role="tab" data-frammento aria-selected="{% if scheda == chiave %}true{% else %}false{% endif %}" href="{% url 'eduwisp_console:server_scheda' s.pk chiave %}">{{ nome }}</a>
+{% endfor %}
+</div>
+{% if not u %}<p>Stato mai letto.</p>
+{% elif not u.ok %}<p class="stato rosso">Non raggiungibile alla lettura del {{ u.letta_il|date:"j M H:i" }}: {{ u.errore }}</p>
+{% elif scheda == "riepilogo" %}
+<div class="riquadri">
+  <div class="riquadro"><span class="numero">{% if problemi %}{{ problemi|length }}{% else %}0{% endif %}</span>da guardare</div>
+  <div class="riquadro"><span class="numero">{{ d.lynis|default:"—" }}</span>punteggio Lynis</div>
+  <div class="riquadro"><span class="numero">{{ d.aggiornamenti.disponibili }}</span>aggiornamenti ({{ d.aggiornamenti.sicurezza }} di sicurezza)</div>
+  <div class="riquadro"><span class="numero">{{ d.carico }}</span>carico</div>
+</div>
+{% if problemi %}<p class="stato rosso">{{ problemi|join:", " }}</p>{% else %}<p class="stato verde">Tutto a posto</p>{% endif %}
+<table><tbody>
+  <tr><th>Nome</th><td>{{ d.nome }}</td></tr>
+  <tr><th>Versione installata</th><td>{{ d.versione_iso|default:"—" }}</td></tr>
+  <tr><th>Acceso da</th><td>{% widthratio d.acceso_da_s 86400 1 %} giorni</td></tr>
+  <tr><th>Riavvio richiesto</th><td>{{ d.riavvio_richiesto|yesno:"sì,no" }}</td></tr>
+  <tr><th>Letto il</th><td>{{ u.letta_il|date:"j M Y H:i" }}</td></tr>
+</tbody></table>
+{% elif scheda == "dischi" %}
+<table><thead><tr><th>Punto</th><th>Dimensione</th><th>Usato</th></tr></thead><tbody>
+{% for x in d.dischi %}<tr><td>{{ x.punto }}</td><td>{{ x.totale_gb }} GB</td><td>{% if x.usato_pct >= 85 %}<span class="stato rosso">{{ x.usato_pct }}%</span>{% else %}{{ x.usato_pct }}%{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% elif scheda == "servizi" %}
+{% if d.servizi_falliti %}<table><thead><tr><th>Servizi fermi</th></tr></thead><tbody>{% for x in d.servizi_falliti %}<tr><td><span class="stato rosso">{{ x }}</span></td></tr>{% endfor %}</tbody></table>
+{% else %}<p class="stato verde">Nessun servizio fermo.</p>{% endif %}
+{% elif scheda == "backup" %}
+<table><thead><tr><th>Unità</th><th>Esito</th><th>Ultima fine</th></tr></thead><tbody>
+{% for x in d.backup %}<tr><td>{{ x.unita }}</td><td>{% if x.esito == "success" %}<span class="stato verde">Riuscito</span>{% elif x.esito %}<span class="stato rosso">{{ x.esito }}</span>{% else %}—{% endif %}</td><td>{{ x.fine|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="3">Nessuna unità di backup su questo server.</td></tr>{% endfor %}
+</tbody></table>
+{% else %}
+<table><thead><tr><th>Certificato</th><th>Scade il</th><th>Giorni</th></tr></thead><tbody>
+{% for x in d.certificati %}<tr><td>{{ x.file }}</td><td>{{ x.scade }}</td><td>{% if x.giorni < 15 %}<span class="stato rosso">{{ x.giorni }}</span>{% else %}{{ x.giorni }}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="3">Nessun certificato del sito su questo server.</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
