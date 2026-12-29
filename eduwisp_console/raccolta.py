@@ -111,12 +111,24 @@ def comando(server, chiave, known_hosts):
     ]
 
 
+# Nomi dei file delle chiavi, fissi: il percorso non contiene mai testo arrivato dalla richiesta.
+FILE_CHIAVI = {
+    "stato": "chiave-stato",
+    "aggiorna": "chiave-aggiorna",
+    "backup": "chiave-backup",
+    "certificato": "chiave-certificato",
+}
+
+
 def chiave(nome):
     """Percorso della chiave privata di un'azione: una chiave diversa per ognuna (R5)."""
-    if nome == "stato" and hasattr(settings, "EDUWISP_CONSOLE_CHIAVE_STATO"):
+    file = next((f for n, f in FILE_CHIAVI.items() if n == nome), None)
+    if file is None:
+        raise ValueError("chiave non prevista")
+    if file == "chiave-stato" and hasattr(settings, "EDUWISP_CONSOLE_CHIAVE_STATO"):
         return settings.EDUWISP_CONSOLE_CHIAVE_STATO
     cartella = getattr(settings, "EDUWISP_CONSOLE_CHIAVI", "/etc/eduwisp-console")
-    return f"{cartella}/chiave-{nome}"
+    return f"{cartella}/{file}"
 
 
 def _collega(server, nome_chiave, esegui):
@@ -141,8 +153,11 @@ ESITI = {"avviata", "fatta", "non disponibile", "errore"}
 def esegui_azione(server, tipo, utente, esegui=None) -> Azione:
     """Lancia UNA azione dall'elenco fisso, con la sua chiave. Il server sceglie cosa fare dal
     comando forzato legato alla chiave: qui non si manda nessun comando (R3)."""
-    if tipo not in AZIONI_PER_RUOLO.get(server.ruolo, []):
+    # Il tipo usato da qui in poi è quello dell'elenco fisso, non il testo ricevuto.
+    tipo = next((t for t in AZIONI_PER_RUOLO.get(server.ruolo, []) if t == tipo), None)
+    if tipo is None:
         raise ValueError("azione non prevista per questo server")
+    tipo = str(tipo.value)
     azione = Azione(server=server, tipo=tipo, chiesta_da=utente)
     try:
         d = json.loads(_collega(server, tipo, esegui))

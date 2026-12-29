@@ -3,6 +3,8 @@
 import importlib.machinery
 import importlib.util
 import json
+import tempfile
+import types
 from pathlib import Path
 
 import pytest
@@ -86,17 +88,33 @@ def test_comando_ssh_senza_comando_remoto_e_chiave_host_fissa(server):
     assert "BatchMode=yes" in c and "IdentitiesOnly=yes" in c
 
 
-def test_lettura_buona_e_problemi(server):
-    visto = {}
+def test_lettura_buona_e_problemi(server, monkeypatch):
+    scritto = []
+    vero = tempfile.NamedTemporaryFile
 
-    def finto(args):
-        kh = next(a for a in args if a.startswith("UserKnownHostsFile="))
-        visto["kh"] = Path(kh.split("=", 1)[1]).read_text()
-        return json.dumps(BUONO)
+    class Registra:
+        def __init__(self, *a, **k):
+            self.f = vero(*a, **k)
+            self.name = self.f.name
 
-    r = raccolta.leggi(server, esegui=finto)
+        def __enter__(self):
+            self.f.__enter__()
+            return self
+
+        def __exit__(self, *a):
+            return self.f.__exit__(*a)
+
+        def write(self, testo):
+            scritto.append(testo)
+            return self.f.write(testo)
+
+        def flush(self):
+            self.f.flush()
+
+    monkeypatch.setattr(raccolta, "tempfile", types.SimpleNamespace(NamedTemporaryFile=Registra))
+    r = raccolta.leggi(server, esegui=lambda args: json.dumps(BUONO))
     assert r.ok and r.dati["lynis"] == 85
-    assert visto["kh"] == f"[10.0.0.5]:2400 {CHIAVE}\n"
+    assert scritto == [f"[10.0.0.5]:2400 {CHIAVE}\n"]
     assert raccolta.problemi(r) == ["disco quasi pieno", "aggiornamenti di sicurezza"]
 
 
@@ -226,3 +244,10 @@ def test_azioni_negate_senza_verifica(client, server):
     client.force_login(amministratore(verifica=False))
     assert client.post(f"/console/server/{server.pk}/azione/backup/").status_code == 403
     assert not server.azioni.exists()
+
+
+def test_chiave_solo_dall_elenco_fisso(settings):
+    settings.EDUWISP_CONSOLE_CHIAVI = "/chiavi"
+    assert raccolta.chiave("backup") == "/chiavi/chiave-backup"
+    with pytest.raises(ValueError):
+        raccolta.chiave("../../root/.ssh/id_ed25519")
