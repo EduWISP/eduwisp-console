@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Michele Salerno e i contributori di EduWISP
-"""Ripristino da un backup dalla console (ADR-0044; analisi dei rischi R3, R5, R6, R9)."""
+"""Ripristino da un backup dalla dashboard (ADR-0044; analisi dei rischi R3, R5, R6, R9)."""
 
 import importlib.machinery
 import importlib.util
@@ -13,10 +13,10 @@ from django.core import mail
 from django.utils import timezone
 from eduwisp_audit.models import Action, AuditEvent
 
-from eduwisp_console import reinstalla, ripristino
-from eduwisp_console.models import Ripristino, Server
+from eduwisp_dashboard import reinstalla, ripristino
+from eduwisp_dashboard.models import Ripristino, Server
 
-from .test_console import CHIAVE, amministratore
+from .test_dashboard import CHIAVE, amministratore
 
 ELENCO = ["demo-2026-12-29T02:43:09", "demo-2026-12-28T21:39:29"]
 
@@ -37,7 +37,7 @@ class Finto:
 
 @pytest.fixture
 def ambiente(tmp_path, settings, monkeypatch):
-    settings.EDUWISP_CONSOLE_CHIAVI = str(tmp_path)
+    settings.EDUWISP_DASHBOARD_CHIAVI = str(tmp_path)
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     tracce = []
     monkeypatch.setattr(ripristino, "traccia", tracce.append)
@@ -106,14 +106,14 @@ def test_solo_server_con_dati(ambiente, db, client, ruolo):
     with pytest.raises(reinstalla.Errore):
         ripristino.programma(s, u, ELENCO[0])
     client.force_login(u)
-    assert client.get(f"/console/server/{s.pk}/ripristina/").status_code == 404
+    assert client.get(f"/dashboard/server/{s.pk}/ripristina/").status_code == 404
 
 
 def test_vista(ambiente, server, client, monkeypatch):
-    from eduwisp_console import views
+    from eduwisp_dashboard import views
 
     client.force_login(admin())
-    url = f"/console/server/{server.pk}/ripristina/"
+    url = f"/dashboard/server/{server.pk}/ripristina/"
     html = client.get(url).content.decode()
     assert ELENCO[0] in html and ELENCO[1] in html
 
@@ -125,14 +125,14 @@ def test_vista(ambiente, server, client, monkeypatch):
     assert "codice di verifica sbagliato" in manda("demo", ok=False).content.decode()
     assert "non presente" in manda("demo", backup="altro").content.decode()
     assert not Ripristino.objects.exists()
-    assert AuditEvent.objects.filter(action=Action.CONSOLE_ACTION).count() == 3
+    assert AuditEvent.objects.filter(action=Action.DASHBOARD_ACTION).count() == 3
     assert manda("demo").status_code == 302
     r = Ripristino.objects.get()
     assert (
         "Annulla il ripristino"
-        in client.get(f"/console/server/{server.pk}/azioni/").content.decode()
+        in client.get(f"/dashboard/server/{server.pk}/azioni/").content.decode()
     )
-    assert client.post(f"/console/ripristini/{r.pk}/annulla/").status_code == 302
+    assert client.post(f"/dashboard/ripristini/{r.pk}/annulla/").status_code == 302
     r.refresh_from_db()
     assert r.stato == "annullata"
 

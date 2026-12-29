@@ -4,5 +4,5 @@ from django.urls import include, path
 
 urlpatterns = [
     path("", include("eduwisp_users.urls")),
-    path("", include("eduwisp_console.urls")),
+    path("", include("eduwisp_dashboard.urls")),
 ]

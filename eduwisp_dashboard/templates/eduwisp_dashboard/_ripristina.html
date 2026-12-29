@@ -1,0 +1,21 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+<h1>Ripristina {{ s.nome }} <span class="nota">{{ s.get_ruolo_display }} · {{ s.indirizzo }}</span></h1>
+<p class="stato rosso">I dati di adesso (database, file caricati, chiavi dell'istanza) vengono sostituiti da quelli del backup scelto.
+Quello che è cambiato dopo il backup si perde.</p>
+<ul>
+  <li>Parte fra {{ minuti }} minuti; fino ad allora si annulla dalla scheda Azioni. Ti arriva un'email.</li>
+  <li>Prima di cominciare il server salva una copia dello stato attuale; se il ripristino non riesce, ci torna da solo.</li>
+  <li>Durante il ripristino il sito mostra la pagina di manutenzione (di solito meno di un minuto).</li>
+</ul>
+{% if errore %}<p class="stato rosso">Non programmato: {{ errore }}.</p>{% endif %}
+{% if not elenco %}<p>Nessun backup da scegliere: il server non ha risposto o il suo archivio è vuoto.</p>
+{% else %}
+<form class="lungo" method="post" action="{% url 'eduwisp_dashboard:ripristina' s.pk %}">
+  {% csrf_token %}
+  <label>Backup da ripristinare (dal più recente) <select name="backup">{% for n in elenco %}<option>{{ n }}</option>{% endfor %}</select></label>
+  <label>Scrivi il nome del server: <strong>{{ s.nome }}</strong> <input name="nome" autocomplete="off" required></label>
+  <label>Codice di verifica in due passaggi <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+  <p><button type="submit" class="pericolo">Programma il ripristino</button>
+  <a href="{% url 'eduwisp_dashboard:server_scheda' s.pk 'azioni' %}">Annulla</a></p>
+</form>
+{% endif %}
