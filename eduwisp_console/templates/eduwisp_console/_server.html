@@ -8,11 +8,20 @@
 {% if scheda == "azioni" %}
 <p>Ogni azione chiede una conferma e resta scritta nel registro. Nessuna azione cancella dati o backup.</p>
 <p>{% for t, nome in azioni %}<a class="pulsante" data-frammento href="{% url 'eduwisp_console:azione' s.pk t %}">{{ nome }}</a> {% endfor %}</p>
+{% if si_reinstalla %}<p><a class="pulsante pericolo" data-frammento href="{% url 'eduwisp_console:reinstalla' s.pk %}">Reinstalla il server…</a></p>{% endif %}
+{% for r in reinstallazioni %}{% if r.stato == "in_attesa" %}
+<form class="in-riga" method="post" action="{% url 'eduwisp_console:annulla_reinstallazione' r.pk %}">{% csrf_token %}
+<p class="stato rosso">Reinstallazione con {{ r.iso }} alle {{ r.parte_il|time:"H:i" }}, chiesta da {{ r.chiesta_da }}.</p>
+<button type="submit">Annulla la reinstallazione</button></form>
+{% endif %}{% endfor %}
 {% if d.ultimo_aggiornamento.esito %}<p>Ultimo aggiornamento dei pacchetti: {% if d.ultimo_aggiornamento.esito == "success" %}<span class="stato verde">riuscito</span>{% elif d.ultimo_aggiornamento.esito == "in corso" %}in corso{% else %}<span class="stato rosso">{{ d.ultimo_aggiornamento.esito }}</span>{% endif %} {{ d.ultimo_aggiornamento.fine }}</p>{% endif %}
 <table><thead><tr><th>Quando</th><th>Azione</th><th>Chi</th><th>Esito</th></tr></thead><tbody>
 {% for a in storia %}<tr><td>{{ a.chiesta_il|date:"j M Y H:i" }}</td><td>{{ a.get_tipo_display }}</td><td>{{ a.chiesta_da|default:"—" }}</td><td>{% if a.riuscita %}<span class="stato verde">{{ a.esito }}</span>{% else %}<span class="stato rosso">{{ a.esito }}</span>{% endif %} <span class="nota">{{ a.messaggio }}</span></td></tr>
 {% empty %}<tr><td colspan="4">Nessuna azione su questo server.</td></tr>{% endfor %}
 </tbody></table>
+{% if reinstallazioni %}<table><thead><tr><th>Reinstallazione</th><th>ISO</th><th>Chi</th><th>Stato</th></tr></thead><tbody>
+{% for r in reinstallazioni %}<tr><td>{{ r.chiesta_il|date:"j M Y H:i" }}</td><td>{{ r.iso }}</td><td>{{ r.chiesta_da|default:"—" }}</td><td>{% if r.stato == "avviata" %}<span class="stato verde">{{ r.get_stato_display }}</span>{% elif r.stato == "errore" %}<span class="stato rosso">{{ r.get_stato_display }}</span>{% else %}{{ r.get_stato_display }}{% endif %} <span class="nota">{{ r.messaggio }}</span></td></tr>{% endfor %}
+</tbody></table>{% endif %}
 {% elif not u %}<p>Stato mai letto.</p>
 {% elif not u.ok %}<p class="stato rosso">Non raggiungibile alla lettura del {{ u.letta_il|date:"j M H:i" }}: {{ u.errore }}</p>
 {% elif scheda == "riepilogo" %}
