@@ -15,7 +15,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.utils import timezone
 
-from .models import Lettura
+from .models import AZIONI_PER_RUOLO, Azione, Lettura
 
 MASSIMO_BYTE = 64 * 1024
 CONSERVA_GIORNI = 30
@@ -38,6 +38,8 @@ def pulisci(d) -> dict:
     if not isinstance(d, dict):
         raise ValueError("risposta non valida")
     agg = d.get("aggiornamenti") if isinstance(d.get("aggiornamenti"), dict) else {}
+    ua = d.get("ultimo_aggiornamento")
+    ua = ua if isinstance(ua, dict) else {}
     return {
         "agente": _intero(d.get("agente")),
         "nome": _testo(d.get("nome"), 100),
@@ -79,6 +81,10 @@ def pulisci(d) -> dict:
             "sicurezza": _intero(agg.get("sicurezza")) or 0,
         },
         "riavvio_richiesto": d.get("riavvio_richiesto") is True,
+        "ultimo_aggiornamento": {
+            "esito": _testo(ua.get("esito"), 30),
+            "fine": _testo(ua.get("fine"), 60),
+        },
     }
 
 
@@ -105,18 +111,49 @@ def comando(server, chiave, known_hosts):
     ]
 
 
-def leggi(server, esegui=None) -> Lettura:
-    chiave = getattr(settings, "EDUWISP_CONSOLE_CHIAVE_STATO", "/etc/eduwisp-console/chiave-stato")
+def chiave(nome):
+    """Percorso della chiave privata di un'azione: una chiave diversa per ognuna (R5)."""
+    if nome == "stato" and hasattr(settings, "EDUWISP_CONSOLE_CHIAVE_STATO"):
+        return settings.EDUWISP_CONSOLE_CHIAVE_STATO
+    cartella = getattr(settings, "EDUWISP_CONSOLE_CHIAVI", "/etc/eduwisp-console")
+    return f"{cartella}/chiave-{nome}"
+
+
+def _collega(server, nome_chiave, esegui):
     with tempfile.NamedTemporaryFile("w", suffix=".known_hosts") as kh:
         host = f"[{server.indirizzo}]:{server.porta}" if server.porta != 22 else server.indirizzo
         kh.write(f"{host} {server.chiave_host}\n")
         kh.flush()
-        try:
-            uscita = (esegui or _esegui)(comando(server, chiave, kh.name))
-            dati = pulisci(json.loads(uscita))
-            return Lettura.objects.create(server=server, ok=True, dati=dati)
-        except Exception as e:  # noqa: BLE001 - ogni errore diventa una lettura fallita
-            return Lettura.objects.create(server=server, ok=False, errore=str(e)[:300])
+        return (esegui or _esegui)(comando(server, chiave(nome_chiave), kh.name))
+
+
+def leggi(server, esegui=None) -> Lettura:
+    try:
+        dati = pulisci(json.loads(_collega(server, "stato", esegui)))
+        return Lettura.objects.create(server=server, ok=True, dati=dati)
+    except Exception as e:  # noqa: BLE001 - ogni errore diventa una lettura fallita
+        return Lettura.objects.create(server=server, ok=False, errore=str(e)[:300])
+
+
+ESITI = {"avviata", "fatta", "non disponibile", "errore"}
+
+
+def esegui_azione(server, tipo, utente, esegui=None) -> Azione:
+    """Lancia UNA azione dall'elenco fisso, con la sua chiave. Il server sceglie cosa fare dal
+    comando forzato legato alla chiave: qui non si manda nessun comando (R3)."""
+    if tipo not in AZIONI_PER_RUOLO.get(server.ruolo, []):
+        raise ValueError("azione non prevista per questo server")
+    azione = Azione(server=server, tipo=tipo, chiesta_da=utente)
+    try:
+        d = json.loads(_collega(server, tipo, esegui))
+        if not isinstance(d, dict) or d.get("azione") != tipo:
+            raise ValueError("il server ha risposto per un'altra azione")
+        azione.esito = d.get("esito") if d.get("esito") in ESITI else "errore"
+        azione.messaggio = _testo(d.get("messaggio"), 300)
+    except Exception as e:  # noqa: BLE001 - ogni errore resta scritto nell'azione
+        azione.esito, azione.messaggio = "errore", str(e)[:300]
+    azione.save()
+    return azione
 
 
 def _esegui(args):
@@ -130,7 +167,7 @@ def _esegui(args):
         if len(uscita) > MASSIMO_BYTE:
             p.kill()
             raise ValueError("risposta troppo grande")
-        if p.returncode != 0:
+        if p.returncode != 0 and not uscita.strip().startswith(b"{"):
             errore = p.stderr.read(300).decode(errors="replace").strip()
             raise ConnectionError(errore or f"ssh è uscito con {p.returncode}")
     return uscita.decode("utf-8")

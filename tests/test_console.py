@@ -140,3 +140,89 @@ def test_leggi_ora_solo_post(client, server, monkeypatch):
     assert client.post("/console/leggi/").status_code == 302
     assert server.letture.filter(ok=True).count() == 1
     assert AuditEvent.objects.filter(action=Action.CONSOLE_ACTION).exists()
+
+
+def agente_azione():
+    p = Path(__file__).resolve().parents[1] / "agente" / "eduwisp-azione"
+    loader = importlib.machinery.SourceFileLoader("eduwisp_azione", str(p))
+    spec = importlib.util.spec_from_loader("eduwisp_azione", loader)
+    m = importlib.util.module_from_spec(spec)
+    loader.exec_module(m)
+    return m
+
+
+def test_agente_azione_solo_dal_comando_forzato(monkeypatch):
+    m = agente_azione()
+    # Quello che il client chiede non conta: conta solo l'argomento del comando forzato.
+    monkeypatch.setenv("SSH_ORIGINAL_COMMAND", "rm -rf /")
+    assert m.esegui(["eduwisp-azione"])["messaggio"] == "azione non prevista"
+    assert m.esegui(["eduwisp-azione", "cancella"])["esito"] == "errore"
+    assert m.esegui(["eduwisp-azione", "backup", "altro"])["esito"] == "errore"
+    chiamate = []
+    monkeypatch.setattr(m, "_unita_esiste", lambda u: True)
+    monkeypatch.setattr(m, "_esegui", lambda *a, **k: chiamate.append(a) or (0, ""))
+    r = m.esegui(["eduwisp-azione", "backup"])
+    assert r["azione"] == "backup" and r["esito"] == "avviata"
+    assert chiamate == [("systemctl", "start", "--no-block", "eduwisp-backup.service")]
+
+
+def test_agente_azione_unita_mancante(monkeypatch):
+    m = agente_azione()
+    monkeypatch.setattr(m, "_unita_esiste", lambda u: False)
+    assert m.esegui(["x", "aggiorna"])["esito"] == "non disponibile"
+
+
+def test_azione_usa_la_sua_chiave_e_controlla_la_risposta(server, settings):
+    settings.EDUWISP_CONSOLE_CHIAVI = "/chiavi"
+    u = amministratore()
+    visto = []
+
+    def finto(args):
+        visto.append(args[args.index("-i") + 1])
+        return json.dumps({"azione": "backup", "esito": "avviata", "messaggio": "ok"})
+
+    a = raccolta.esegui_azione(server, "backup", u, esegui=finto)
+    assert a.riuscita and visto == ["/chiavi/chiave-backup"]
+    # Una risposta per un'altra azione, o con un esito inventato, non vale come riuscita.
+    a = raccolta.esegui_azione(
+        server, "aggiorna", u, esegui=lambda x: json.dumps({"azione": "backup", "esito": "fatta"})
+    )
+    assert a.esito == "errore"
+    a = raccolta.esegui_azione(
+        server, "aggiorna", u, esegui=lambda x: json.dumps({"azione": "aggiorna", "esito": "boh"})
+    )
+    assert a.esito == "errore"
+
+
+def test_backup_non_si_tocca_dalla_console(db):
+    s = Server.objects.create(nome="bk", indirizzo="10.0.0.6", ruolo="backup", chiave_host=CHIAVE)
+    with pytest.raises(ValueError):
+        raccolta.esegui_azione(s, "backup", None, esegui=lambda a: "{}")
+
+
+def test_azione_con_conferma_e_registro(client, server, monkeypatch):
+    chiamate = []
+    monkeypatch.setattr(
+        raccolta,
+        "_esegui",
+        lambda a: (
+            chiamate.append(a)
+            or json.dumps({"azione": "certificato", "esito": "fatta", "messaggio": "ricaricato"})
+        ),
+    )
+    client.force_login(amministratore())
+    url = f"/console/server/{server.pk}/azione/certificato/"
+    html = client.get(url).content.decode()
+    assert "Conferma" in html and chiamate == []  # la pagina di conferma non fa niente
+    assert client.post(url).status_code == 302
+    assert len(chiamate) == 1 and server.azioni.get().esito == "fatta"
+    ev = AuditEvent.objects.filter(action=Action.CONSOLE_ACTION).get()
+    assert "certificato" in json.dumps(ev.details, default=str)
+    assert "ricaricato" in client.get(f"/console/server/{server.pk}/azioni/").content.decode()
+    assert client.get(f"/console/server/{server.pk}/azione/formatta/").status_code == 404
+
+
+def test_azioni_negate_senza_verifica(client, server):
+    client.force_login(amministratore(verifica=False))
+    assert client.post(f"/console/server/{server.pk}/azione/backup/").status_code == 403
+    assert not server.azioni.exists()

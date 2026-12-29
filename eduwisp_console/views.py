@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Michele Salerno e i contributori di EduWISP
-"""Console dei server con l'interfaccia ad albero: per ora sola lettura (ADR-0044, punto 4).
+"""Console dei server con l'interfaccia ad albero (ADR-0044, punto 4): stato e azioni.
 
 Entra solo l'amministratore di sistema con la verifica in due passaggi attiva (R2). Ogni
 apertura e ogni lettura chiesta a mano finiscono nel registro (R9).
@@ -20,7 +20,7 @@ from eduwisp_users import due_passaggi
 from eduwisp_users.web_due_passaggi import LoginConCodice
 
 from . import raccolta
-from .models import Server
+from .models import AZIONI_PER_RUOLO, SPIEGAZIONE, Server, TipoAzione
 
 SCHEDE_SERVER = [
     ("riepilogo", "Riepilogo"),
@@ -28,6 +28,7 @@ SCHEDE_SERVER = [
     ("servizi", "Servizi"),
     ("backup", "Backup"),
     ("certificati", "Certificati"),
+    ("azioni", "Azioni"),
 ]
 
 
@@ -93,6 +94,41 @@ def server(request, pk, scheda="riepilogo"):
             "problemi": raccolta.problemi(u),
             "scheda": scheda,
             "schede": SCHEDE_SERVER,
+            "azioni": [(t, TipoAzione(t).label) for t in AZIONI_PER_RUOLO.get(s.ruolo, [])],
+            "storia": s.azioni.select_related("chiesta_da")[:20] if scheda == "azioni" else [],
+        },
+    )
+
+
+@_amministratore
+def azione(request, pk, tipo):
+    """Conferma (GET) ed esecuzione (POST) di un'azione dall'elenco fisso del ruolo."""
+    s = get_object_or_404(Server, pk=pk, attivo=True)
+    if tipo not in AZIONI_PER_RUOLO.get(s.ruolo, []):
+        raise Http404
+    if request.method == "POST":
+        a = raccolta.esegui_azione(s, tipo, request.user)
+        record(
+            Action.CONSOLE_ACTION,
+            actor=request.user,
+            azione=tipo,
+            server=s.nome,
+            esito=a.esito,
+        )
+        if a.riuscita:
+            messages.success(request, f"{a.get_tipo_display()}: {a.messaggio}")
+        else:
+            messages.error(request, f"{a.get_tipo_display()}: {a.esito}. {a.messaggio}")
+        return redirect("eduwisp_console:server_scheda", s.pk, "azioni")
+    return _pagina(
+        request,
+        "eduwisp_console/_conferma.html",
+        {
+            "oggetto": "server",
+            "s": s,
+            "tipo": tipo,
+            "nome_azione": TipoAzione(tipo).label,
+            "spiegazione": SPIEGAZIONE[TipoAzione(tipo)],
         },
     )
 

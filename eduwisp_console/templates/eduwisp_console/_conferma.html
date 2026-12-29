@@ -1,0 +1,8 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+<h1>{{ nome_azione }} <span class="nota">{{ s.nome }} · {{ s.indirizzo }}</span></h1>
+<p>{{ spiegazione }}</p>
+<form method="post" action="{% url 'eduwisp_console:azione' s.pk tipo %}">
+  {% csrf_token %}
+  <button type="submit">Conferma: {{ nome_azione|lower }} su {{ s.nome }}</button>
+  <a href="{% url 'eduwisp_console:server_scheda' s.pk 'azioni' %}">Annulla</a>
+</form>
