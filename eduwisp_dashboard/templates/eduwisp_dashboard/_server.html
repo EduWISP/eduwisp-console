@@ -34,6 +34,46 @@
 <table><thead><tr><th>Chiesto il</th><th>Backup</th><th>Chi</th><th>Stato</th></tr></thead><tbody>
 {% for r in ripristini %}<tr><td>{{ r.chiesto_il|date:"j M Y H:i" }}</td><td>{{ r.backup }}</td><td>{{ r.chiesto_da|default:"—" }}</td><td>{% if r.stato == "avviata" %}<span class="stato verde">{{ r.get_stato_display }}</span>{% elif r.stato == "errore" %}<span class="stato rosso">{{ r.get_stato_display }}</span>{% else %}{{ r.get_stato_display }}{% endif %} <span class="nota">{{ r.messaggio }}</span></td></tr>{% endfor %}
 </tbody></table>{% endif %}
+{% elif scheda == "gestione" %}
+<p>Le stesse funzioni del pannello di gestione del server, da qui. Ogni modifica chiede il codice di verifica e resta scritta nel registro e nei log di sicurezza.</p>
+{% if errore %}<p class="stato rosso" role="alert">Non fatto: {{ errore }}.</p>{% endif %}
+{% if "proxy" in funzioni %}
+<h2>Siti pubblicati dal proxy</h2>
+<table><thead><tr><th>Nome</th><th>Domini</th><th>Server di destinazione</th><th></th></tr></thead><tbody>
+{% for x in siti %}<tr><td>{{ x.name }}</td><td>{{ x.domains|join:", " }}</td><td>{{ x.address }}:{{ x.port }}</td>
+<td><details><summary>Togli…</summary>
+<form class="lungo" method="post" action="{% url 'eduwisp_dashboard:gestione_proxy' s.pk %}">{% csrf_token %}
+<input type="hidden" name="comando" value="rimuovi"><input type="hidden" name="name" value="{{ x.name }}">
+<label>Scrivi il nome del sito: <strong>{{ x.name }}</strong> <input name="conferma" autocomplete="off" required></label>
+<label>Codice di verifica <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+<button type="submit" class="pericolo">Togli il sito</button></form></details></td></tr>
+{% empty %}<tr><td colspan="4">{% if errore %}Elenco non disponibile.{% else %}Nessun sito pubblicato.{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+<h3>Aggiungi un sito</h3>
+<form class="lungo" method="post" action="{% url 'eduwisp_dashboard:gestione_proxy' s.pk %}">{% csrf_token %}
+<input type="hidden" name="comando" value="aggiungi">
+<label>Nome (minuscole, cifre, _) <input name="name" required pattern="[a-z0-9][a-z0-9_]{0,62}" autocomplete="off"></label>
+<label>Domini (separati da spazi) <input name="domains" required autocomplete="off"></label>
+<label>Indirizzo del server di destinazione <input name="address" required autocomplete="off"></label>
+<label>Porta <input name="port" value="8443" inputmode="numeric" required></label>
+<label>Codice di verifica <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+<button type="submit">Aggiungi il sito</button></form>
+{% endif %}
+{% if "certificato" in funzioni %}
+<h2>Certificato HTTPS</h2>
+<p class="nota">Se i certificati arrivano da fuori (per esempio un certificato wildcard distribuito con Ansible), qui non serve fare niente: dopo il deposito basta «Ricarica il certificato» nella scheda Azioni.</p>
+<form class="lungo" method="post" action="{% url 'eduwisp_dashboard:gestione_certificato' s.pk %}">{% csrf_token %}
+<input type="hidden" name="comando" value="rinnova">
+<label>Codice di verifica <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+<button type="submit">Rinnova ora il certificato Let's Encrypt</button></form>
+<h3>Chiedi un certificato a Let's Encrypt</h3>
+<p class="nota">Verifica via HTTP: il sito deve essere raggiungibile da Internet sulla porta 80, anche attraverso il proxy. Può volerci qualche minuto.</p>
+<form class="lungo" method="post" action="{% url 'eduwisp_dashboard:gestione_certificato' s.pk %}">{% csrf_token %}
+<input type="hidden" name="comando" value="letsencrypt">
+<label>Email per gli avvisi di scadenza <input name="email" type="email" required></label>
+<label>Codice di verifica <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+<button type="submit">Chiedi il certificato</button></form>
+{% endif %}
 {% elif not u %}<p>Stato mai letto.</p>
 {% elif not u.ok %}<p class="stato rosso">Non raggiungibile alla lettura del {{ u.letta_il|date:"j M H:i" }}: {{ u.errore }}</p>
 {% elif scheda == "riepilogo" %}

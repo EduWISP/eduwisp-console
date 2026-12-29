@@ -25,5 +25,11 @@ urlpatterns = [
         views.annulla_ripristino,
         name="annulla_ripristino",
     ),
+    path("dashboard/server/<int:pk>/gestione/proxy/", views.gestione_proxy, name="gestione_proxy"),
+    path(
+        "dashboard/server/<int:pk>/gestione/certificato/",
+        views.gestione_certificato,
+        name="gestione_certificato",
+    ),
     path("dashboard/server/<int:pk>/<slug:scheda>/", views.server, name="server_scheda"),
 ]

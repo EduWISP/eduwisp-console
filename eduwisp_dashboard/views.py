@@ -20,7 +20,7 @@ from eduwisp_audit.models import Action
 from eduwisp_users import due_passaggi
 from eduwisp_users.web_due_passaggi import LoginConCodice
 
-from . import raccolta
+from . import gestione, raccolta
 from . import reinstalla as reinstallazione
 from . import ripristino as ripristini
 from .models import (
@@ -39,6 +39,7 @@ SCHEDE_SERVER = [
     ("servizi", "Servizi"),
     ("backup", "Backup"),
     ("certificati", "Certificati"),
+    ("gestione", "Gestione"),
     ("azioni", "Azioni"),
 ]
 
@@ -88,12 +89,23 @@ def riepilogo(request):
     return _pagina(request, "eduwisp_dashboard/_riepilogo.html", {"oggetto": "tutti"})
 
 
+def _schede(s):
+    """La scheda Gestione solo dove c'è qualcosa da gestire."""
+    return [(k, n) for k, n in SCHEDE_SERVER if k != "gestione" or gestione.disponibili(s)]
+
+
 @_amministratore
-def server(request, pk, scheda="riepilogo"):
-    if scheda not in dict(SCHEDE_SERVER):
-        raise Http404
+def server(request, pk, scheda="riepilogo", errore=""):
     s = get_object_or_404(Server, pk=pk, attivo=True)
+    if scheda not in dict(_schede(s)):
+        raise Http404
     u = s.ultima
+    siti, errore_siti = [], ""
+    if scheda == "gestione" and "proxy" in gestione.disponibili(s):
+        try:
+            siti = gestione.siti_proxy(s)
+        except (gestione.Errore, OSError, ValueError) as e:
+            errore_siti = str(e)
     return _pagina(
         request,
         "eduwisp_dashboard/_server.html",
@@ -104,7 +116,10 @@ def server(request, pk, scheda="riepilogo"):
             "d": u.dati if u and u.ok else {},
             "problemi": raccolta.problemi(u),
             "scheda": scheda,
-            "schede": SCHEDE_SERVER,
+            "schede": _schede(s),
+            "funzioni": gestione.disponibili(s),
+            "siti": siti,
+            "errore": errore or errore_siti,
             "azioni": [(t, TipoAzione(t).label) for t in AZIONI_PER_RUOLO.get(s.ruolo, [])],
             "storia": s.azioni.select_related("chiesta_da")[:20] if scheda == "azioni" else [],
             "si_reinstalla": s.ruolo in reinstallazione.RUOLI,
@@ -330,3 +345,80 @@ def annulla_ripristino(request, pk):
         )
         messages.success(request, f"Ripristino di {r.server.nome} annullato.")
     return redirect("eduwisp_dashboard:server_scheda", r.server.pk, "azioni")
+
+
+def _codice_giusto(utente, codice):
+    try:
+        ok = due_passaggi.verifica(utente, codice)
+    except due_passaggi.Bloccata:
+        raise gestione.Errore("verifica bloccata per troppi errori") from None
+    if not ok:
+        raise gestione.Errore("codice di verifica sbagliato")
+
+
+def _esito_gestione(request, s, voce, errore, **campi):
+    """Registro, log di sicurezza e messaggio: ogni modifica dalla scheda Gestione resta scritta."""
+    esito = "rifiutata" if errore else "fatta"
+    record(
+        Action.DASHBOARD_ACTION,
+        actor=request.user,
+        azione=voce,
+        server=s.nome,
+        esito=esito,
+        **({"motivo": errore} if errore else {}),
+        **campi,
+    )
+    reinstallazione.traccia(
+        f"{voce}: server={s.nome} da={request.user} esito={esito}"
+        + (f" motivo={errore}" if errore else "")
+    )
+
+
+@_amministratore
+@require_POST
+def gestione_proxy(request, pk):
+    """Aggiunge o toglie un sito del proxy: codice di verifica nuovo, il proxy ricontrolla tutto."""
+    s = get_object_or_404(Server, pk=pk, attivo=True, ruolo="proxy")
+    comando = request.POST.get("comando", "")
+    voce = f"proxy: {comando} sito"
+    nome = request.POST.get("name", "").strip()
+    try:
+        _codice_giusto(request.user, request.POST.get("codice", ""))
+        if comando == "aggiungi":
+            sito = gestione.nuovo_sito(
+                nome,
+                request.POST.get("domains", ""),
+                request.POST.get("address", ""),
+                request.POST.get("port", "8443"),
+            )
+            messaggio, _ = gestione.aggiungi_sito(s, sito)
+        elif comando == "rimuovi":
+            if request.POST.get("conferma", "").strip() != nome:
+                raise gestione.Errore("il nome scritto non è quello del sito")
+            messaggio, _ = gestione.rimuovi_sito(s, nome)
+        else:
+            raise gestione.Errore("comando non previsto")
+    except (gestione.Errore, OSError) as e:
+        _esito_gestione(request, s, voce, str(e), sito=nome)
+        return server(request, pk, "gestione", errore=str(e))
+    _esito_gestione(request, s, voce, "", sito=nome)
+    messages.success(request, messaggio or "Fatto.")
+    return redirect("eduwisp_dashboard:server_scheda", s.pk, "gestione")
+
+
+@_amministratore
+@require_POST
+def gestione_certificato(request, pk):
+    """Rinnovo o richiesta del certificato a Let's Encrypt, con il servizio del pannello."""
+    s = get_object_or_404(Server, pk=pk, attivo=True, ruolo="server")
+    comando = request.POST.get("comando", "")
+    voce = f"certificato: {comando}"
+    try:
+        _codice_giusto(request.user, request.POST.get("codice", ""))
+        messaggio = gestione.certificato(s, comando, request.POST.get("email", ""))
+    except (gestione.Errore, OSError) as e:
+        _esito_gestione(request, s, voce, str(e))
+        return server(request, pk, "gestione", errore=str(e))
+    _esito_gestione(request, s, voce, "")
+    messages.success(request, messaggio or "Fatto.")
+    return redirect("eduwisp_dashboard:server_scheda", s.pk, "gestione")
