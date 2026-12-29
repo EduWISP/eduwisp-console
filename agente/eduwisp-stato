@@ -92,7 +92,11 @@ def backup(units_testo):
             if "=" in x
         )
         out.append(
-            {"unita": unit, "esito": p.get("Result", ""), "fine": p.get("ExecMainExitTimestamp", "")}
+            {
+                "unita": unit,
+                "esito": p.get("Result", ""),
+                "fine": p.get("ExecMainExitTimestamp", ""),
+            }
         )
     return out[:20]
 
@@ -102,15 +106,27 @@ def unita(nome):
     p = dict(
         x.split("=", 1)
         for x in _esegui(
-            "systemctl", "show", nome, "-p", "LoadState", "-p", "Result",
-            "-p", "ActiveState", "-p", "ExecMainExitTimestamp",
+            "systemctl",
+            "show",
+            nome,
+            "-p",
+            "LoadState",
+            "-p",
+            "Result",
+            "-p",
+            "ActiveState",
+            "-p",
+            "ExecMainExitTimestamp",
+            "-p",
+            "InactiveEnterTimestamp",
         ).splitlines()
         if "=" in x
     )
     if p.get("LoadState") != "loaded":
         return {}
     esito = "in corso" if p.get("ActiveState") in ("activating", "active") else p.get("Result", "")
-    return {"esito": esito, "fine": p.get("ExecMainExitTimestamp", "")}
+    fine = p.get("ExecMainExitTimestamp") or p.get("InactiveEnterTimestamp", "")
+    return {"esito": esito, "fine": fine}
 
 
 def certificati(nginx_testo):
@@ -165,7 +181,9 @@ def stato():
         ),
         "certificati": certificati(nginx_testo()),
         "lynis": lynis(_leggi("/var/log/lynis-report.dat", righe=5000)),
-        "aggiornamenti": aggiornamenti(_esegui("apt-get", "-s", "-o", "Debug::NoLocking=1", "upgrade", timeout=60)),
+        "aggiornamenti": aggiornamenti(
+            _esegui("apt-get", "-s", "-o", "Debug::NoLocking=1", "upgrade", timeout=60)
+        ),
         "riavvio_richiesto": os.path.exists("/run/reboot-required"),
         "ultimo_aggiornamento": unita("eduwisp-console-aggiorna.service"),
         "letto_il": int(time.time()),
