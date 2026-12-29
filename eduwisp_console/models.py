@@ -113,3 +113,38 @@ class Lettura(models.Model):
 
     def __str__(self):
         return f"{self.server} · {self.letta_il:%Y-%m-%d %H:%M}"
+
+
+class StatoReinstallazione(models.TextChoices):
+    IN_ATTESA = "in_attesa", "in attesa"
+    ANNULLATA = "annullata", "annullata"
+    IN_CORSO = "in_corso", "in corso"
+    AVVIATA = "avviata", "avviata"
+    ERRORE = "errore", "errore"
+
+
+class Reinstallazione(models.Model):
+    """Reinstallazione chiesta dalla console: parte dopo ATTESA, annullabile fino ad allora (R6)."""
+
+    server = models.ForeignKey(Server, on_delete=models.CASCADE, related_name="reinstallazioni")
+    iso = models.CharField("ISO", max_length=200)
+    chiesta_da = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    chiesta_il = models.DateTimeField(auto_now_add=True)
+    parte_il = models.DateTimeField()
+    stato = models.CharField(
+        max_length=20, choices=StatoReinstallazione.choices, default=StatoReinstallazione.IN_ATTESA
+    )
+    chiusa_da = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    messaggio = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        verbose_name = "reinstallazione"
+        verbose_name_plural = "reinstallazioni"
+        ordering = ["-chiesta_il"]
+
+    def __str__(self):
+        return f"{self.server} · {self.chiesta_il:%Y-%m-%d %H:%M} · {self.get_stato_display()}"

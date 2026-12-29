@@ -13,5 +13,11 @@ urlpatterns = [
     path("console/leggi/", views.leggi_ora, name="leggi_ora"),
     path("console/server/<int:pk>/", views.server, name="server"),
     path("console/server/<int:pk>/azione/<slug:tipo>/", views.azione, name="azione"),
+    path("console/server/<int:pk>/reinstalla/", views.reinstalla, name="reinstalla"),
+    path(
+        "console/reinstallazioni/<int:pk>/annulla/",
+        views.annulla_reinstallazione,
+        name="annulla_reinstallazione",
+    ),
     path("console/server/<int:pk>/<slug:scheda>/", views.server, name="server_scheda"),
 ]

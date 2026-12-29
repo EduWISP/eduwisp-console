@@ -10,6 +10,7 @@ fidato: dimensione limitata, solo i campi attesi, solo i tipi attesi.
 import json
 import subprocess
 import tempfile
+from contextlib import contextmanager
 from datetime import timedelta
 
 from django.conf import settings
@@ -117,6 +118,7 @@ FILE_CHIAVI = {
     "aggiorna": "chiave-aggiorna",
     "backup": "chiave-backup",
     "certificato": "chiave-certificato",
+    "reinstalla": "chiave-reinstalla",
 }
 
 
@@ -131,12 +133,19 @@ def chiave(nome):
     return f"{cartella}/{file}"
 
 
-def _collega(server, nome_chiave, esegui):
+@contextmanager
+def known_hosts(server):
+    """File temporaneo con la sola chiave host attesa del server (R4)."""
     with tempfile.NamedTemporaryFile("w", suffix=".known_hosts") as kh:
         host = f"[{server.indirizzo}]:{server.porta}" if server.porta != 22 else server.indirizzo
         kh.write(f"{host} {server.chiave_host}\n")
         kh.flush()
-        return (esegui or _esegui)(comando(server, chiave(nome_chiave), kh.name))
+        yield kh.name
+
+
+def _collega(server, nome_chiave, esegui):
+    with known_hosts(server) as kh:
+        return (esegui or _esegui)(comando(server, chiave(nome_chiave), kh))
 
 
 def leggi(server, esegui=None) -> Lettura:

@@ -13,6 +13,7 @@ from django.contrib.auth.views import LogoutView, redirect_to_login
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 from eduwisp_audit.log import record
 from eduwisp_audit.models import Action
@@ -20,7 +21,15 @@ from eduwisp_users import due_passaggi
 from eduwisp_users.web_due_passaggi import LoginConCodice
 
 from . import raccolta
-from .models import AZIONI_PER_RUOLO, SPIEGAZIONE, Server, TipoAzione
+from . import reinstalla as reinstallazione
+from .models import (
+    AZIONI_PER_RUOLO,
+    SPIEGAZIONE,
+    Reinstallazione,
+    Server,
+    StatoReinstallazione,
+    TipoAzione,
+)
 
 SCHEDE_SERVER = [
     ("riepilogo", "Riepilogo"),
@@ -96,6 +105,10 @@ def server(request, pk, scheda="riepilogo"):
             "schede": SCHEDE_SERVER,
             "azioni": [(t, TipoAzione(t).label) for t in AZIONI_PER_RUOLO.get(s.ruolo, [])],
             "storia": s.azioni.select_related("chiesta_da")[:20] if scheda == "azioni" else [],
+            "si_reinstalla": s.ruolo in reinstallazione.RUOLI,
+            "reinstallazioni": s.reinstallazioni.select_related("chiesta_da", "chiusa_da")[:10]
+            if scheda == "azioni"
+            else [],
         },
     )
 
@@ -115,6 +128,7 @@ def azione(request, pk, tipo):
             server=s.nome,
             esito=a.esito,
         )
+        reinstallazione.traccia(f"azione {tipo}: server={s.nome} da={request.user} esito={a.esito}")
         if a.riuscita:
             messages.success(request, f"{a.get_tipo_display()}: {a.messaggio}")
         else:
@@ -141,3 +155,89 @@ def leggi_ora(request):
     record(Action.CONSOLE_ACTION, actor=request.user, azione="lettura dello stato")
     messages.success(request, "Stato dei server letto adesso.")
     return redirect("eduwisp_console:riepilogo")
+
+
+@_amministratore
+def reinstalla(request, pk):
+    """Reinstallazione: nome scritto a mano, nuovo codice, password della chiave (R6)."""
+    s = get_object_or_404(Server, pk=pk, attivo=True)
+    if s.ruolo not in reinstallazione.RUOLI:
+        raise Http404
+    errore = ""
+    if request.method == "POST":
+        try:
+            if request.POST.get("nome", "").strip() != s.nome:
+                raise reinstallazione.Errore("il nome scritto non è quello del server")
+            try:
+                ok = due_passaggi.verifica(request.user, request.POST.get("codice", ""))
+            except due_passaggi.Bloccata:
+                raise reinstallazione.Errore("verifica bloccata per troppi errori") from None
+            if not ok:
+                raise reinstallazione.Errore("codice di verifica sbagliato")
+            f = request.FILES.get("risposte")
+            if f is None:
+                raise reinstallazione.Errore("manca il file delle risposte (eduwisp.json)")
+            r = reinstallazione.programma(
+                s,
+                request.user,
+                request.POST.get("iso", ""),
+                f.read(reinstallazione.MASSIMO_RISPOSTE + 1),
+                request.POST.get("password", ""),
+            )
+        except reinstallazione.Errore as e:
+            errore = str(e)
+            record(
+                Action.CONSOLE_ACTION,
+                actor=request.user,
+                azione="reinstalla rifiutata",
+                server=s.nome,
+                motivo=errore,
+            )
+            reinstallazione.traccia(
+                f"reinstallazione rifiutata: server={s.nome} da={request.user} motivo={errore}"
+            )
+        else:
+            record(
+                Action.CONSOLE_ACTION,
+                actor=request.user,
+                azione="reinstalla programmata",
+                server=s.nome,
+                iso=r.iso,
+                parte_il=r.parte_il.isoformat(),
+            )
+            messages.warning(
+                request,
+                f"Reinstallazione di {s.nome} alle {timezone.localtime(r.parte_il):%H:%M}: "
+                "fino ad allora puoi annullarla qui sotto.",
+            )
+            return redirect("eduwisp_console:server_scheda", s.pk, "azioni")
+    return _pagina(
+        request,
+        "eduwisp_console/_reinstalla.html",
+        {
+            "oggetto": "server",
+            "s": s,
+            "iso": reinstallazione.iso_disponibili(),
+            "errore": errore,
+            "minuti": int(reinstallazione.ATTESA.total_seconds() // 60),
+        },
+    )
+
+
+@_amministratore
+@require_POST
+def annulla_reinstallazione(request, pk):
+    r = get_object_or_404(Reinstallazione, pk=pk, stato=StatoReinstallazione.IN_ATTESA)
+    try:
+        reinstallazione.annulla(r, request.user)
+    except reinstallazione.Errore as e:
+        messages.error(request, str(e))
+    else:
+        record(
+            Action.CONSOLE_ACTION,
+            actor=request.user,
+            azione="reinstalla annullata",
+            server=r.server.nome,
+        )
+        messages.success(request, f"Reinstallazione di {r.server.nome} annullata.")
+    return redirect("eduwisp_console:server_scheda", r.server.pk, "azioni")

@@ -7,7 +7,7 @@ l'interfaccia ad albero. **Solo rete di amministrazione, mai pubblica.**
 Prima di scriverla è stata fatta un'[analisi dei rischi](https://eduwisp.org/docs/sicurezza-privacy/console-analisi-rischi.html):
 questo codice ne segue le regole.
 
-## Stato: passi 1 e 2, stato e azioni con conferma
+## Stato: passi 1, 2 e 3
 
 - `agente/eduwisp-stato`: script per i server, solo libreria standard. Gira come **comando
   forzato** della chiave «stato» (`restrict,command="/usr/local/sbin/eduwisp-stato"` in
@@ -35,13 +35,35 @@ questo codice ne segue le regole.
 - Chiavi private sulla console: `/etc/eduwisp-console/chiave-stato`, `chiave-aggiorna`,
   `chiave-backup`, `chiave-certificato` (cartella in `EDUWISP_CONSOLE_CHIAVI`).
 
-La reinstallazione arriva nel passo 3, solo dopo che questi due sono provati.
+## Passo 3: reinstallazione
+
+Solo server di scuola o famiglia e proxy; **mai il server di backup** (R7). Dalla scheda Azioni:
+
+1. si sceglie una ISO firmata dalla cartella `EDUWISP_CONSOLE_ISO` (`*.iso` con il suo `.asc`);
+2. si carica `eduwisp.json` della chiavetta delle risposte, si scrive a mano il nome del server, si
+   dà un **nuovo codice** di verifica in due passaggi e la **password della chiave «reinstalla»**,
+   che è cifrata: la copia in chiaro vive solo in `/run/eduwisp-console` (memoria);
+3. la console verifica la firma e programma la partenza **fra 10 minuti**, annullabile; manda
+   un'email all'amministratore (senza email non parte) e scrive nei log di sicurezza
+   (`authpriv`, inoltrati subito al backup);
+4. all'ora giusta `manage.py esegui_reinstallazioni` (timer ogni minuto) manda ISO, firma e
+   risposte con la chiave «reinstalla», legata sul server al solo `eduwisp-reinstalla`;
+5. il server rifiuta se è il backup, se le risposte non contengono un suo MAC o se la firma non è
+   quella dei rilasci; altrimenti mette tutto in `/eduwisp-reinstalla`, aggiunge una voce di GRUB
+   e imposta **un solo avvio** (`grub-reboot`) dalla ISO sul disco, caricata in memoria (`toram`);
+6. l'installatore, avviato con `eduwisp.reinstalla`, legge le risposte da lì e reinstalla da solo.
+
+Se il server è spento o non si avvia, la console non può fare niente: serve la chiavetta sul posto
+(o la «virtual media» della scheda di gestione remota). Sulla console servono `gpgv` e la chiave
+dei rilasci (`EDUWISP_CONSOLE_PORTACHIAVI`).
 
 ## English
 
 EduWISP server console (ADR-0044): status of all servers on the administration network via a
 forced-command SSH key and a size- and schema-limited JSON agent, plus confirmed actions
-(update packages, backup now, reload certificate), each with its own forced-command key. Superuser with
+(update packages, backup now, reload certificate), each with its own forced-command key, and a
+guarded reinstall (fresh 2FA code, typed server name, encrypted key, 10-minute cancellable delay,
+email, signed ISO checked twice, one-shot GRUB boot; never the backup server). Superuser with
 two-factor authentication only; every access is logged.
 
 Licenza / License: AGPL-3.0-or-later.
