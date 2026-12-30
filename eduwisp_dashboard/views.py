@@ -14,6 +14,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext
 from django.views.decorators.http import require_POST
 from eduwisp_audit.log import record
 from eduwisp_audit.models import Action
@@ -181,7 +182,7 @@ def leggi_ora(request):
     for s in Server.objects.filter(attivo=True):
         raccolta.leggi(s)
     record(Action.DASHBOARD_ACTION, actor=request.user, azione="lettura dello stato")
-    messages.success(request, "Stato dei server letto adesso.")
+    messages.success(request, gettext("Stato dei server letto adesso."))
     return redirect("eduwisp_dashboard:riepilogo")
 
 
@@ -195,16 +196,18 @@ def reinstalla(request, pk):
     if request.method == "POST":
         try:
             if request.POST.get("nome", "").strip() != s.nome:
-                raise reinstallazione.Errore("il nome scritto non è quello del server")
+                raise reinstallazione.Errore(gettext("il nome scritto non è quello del server"))
             try:
                 ok = due_passaggi.verifica(request.user, request.POST.get("codice", ""))
             except due_passaggi.Bloccata:
-                raise reinstallazione.Errore("verifica bloccata per troppi errori") from None
+                raise reinstallazione.Errore(
+                    gettext("verifica bloccata per troppi errori")
+                ) from None
             if not ok:
-                raise reinstallazione.Errore("codice di verifica sbagliato")
+                raise reinstallazione.Errore(gettext("codice di verifica sbagliato"))
             f = request.FILES.get("risposte")
             if f is None:
-                raise reinstallazione.Errore("manca il file delle risposte (eduwisp.json)")
+                raise reinstallazione.Errore(gettext("manca il file delle risposte (eduwisp.json)"))
             r = reinstallazione.programma(
                 s,
                 request.user,
@@ -235,8 +238,11 @@ def reinstalla(request, pk):
             )
             messages.warning(
                 request,
-                f"Reinstallazione di {s.nome} alle {timezone.localtime(r.parte_il):%H:%M}: "
-                "fino ad allora puoi annullarla qui sotto.",
+                gettext(
+                    "Reinstallazione di %(nome)s alle %(ora)s: fino ad allora puoi annullarla "
+                    "qui sotto."
+                )
+                % {"nome": s.nome, "ora": f"{timezone.localtime(r.parte_il):%H:%M}"},
             )
             return redirect("eduwisp_dashboard:server_scheda", s.pk, "azioni")
     return _pagina(
@@ -267,7 +273,9 @@ def annulla_reinstallazione(request, pk):
             azione="reinstalla annullata",
             server=r.server.nome,
         )
-        messages.success(request, f"Reinstallazione di {r.server.nome} annullata.")
+        messages.success(
+            request, gettext("Reinstallazione di %(nome)s annullata.") % {"nome": r.server.nome}
+        )
     return redirect("eduwisp_dashboard:server_scheda", r.server.pk, "azioni")
 
 
@@ -282,13 +290,15 @@ def ripristina(request, pk):
         backup = request.POST.get("backup", "")
         try:
             if request.POST.get("nome", "").strip() != s.nome:
-                raise reinstallazione.Errore("il nome scritto non è quello del server")
+                raise reinstallazione.Errore(gettext("il nome scritto non è quello del server"))
             try:
                 ok = due_passaggi.verifica(request.user, request.POST.get("codice", ""))
             except due_passaggi.Bloccata:
-                raise reinstallazione.Errore("verifica bloccata per troppi errori") from None
+                raise reinstallazione.Errore(
+                    gettext("verifica bloccata per troppi errori")
+                ) from None
             if not ok:
-                raise reinstallazione.Errore("codice di verifica sbagliato")
+                raise reinstallazione.Errore(gettext("codice di verifica sbagliato"))
             r = ripristini.programma(s, request.user, backup)
         except reinstallazione.Errore as e:
             errore = str(e)
@@ -313,9 +323,15 @@ def ripristina(request, pk):
             )
             messages.warning(
                 request,
-                f"Ripristino di {s.nome} dal backup {r.backup} alle "
-                f"{timezone.localtime(r.parte_il):%H:%M}: fino ad allora puoi annullarlo "
-                "qui sotto.",
+                gettext(
+                    "Ripristino di %(nome)s dal backup %(backup)s alle %(ora)s: fino ad allora "
+                    "puoi annullarlo qui sotto."
+                )
+                % {
+                    "nome": s.nome,
+                    "backup": r.backup,
+                    "ora": f"{timezone.localtime(r.parte_il):%H:%M}",
+                },
             )
             return redirect("eduwisp_dashboard:server_scheda", s.pk, "azioni")
     try:
@@ -350,7 +366,9 @@ def annulla_ripristino(request, pk):
             azione="ripristino annullato",
             server=r.server.nome,
         )
-        messages.success(request, f"Ripristino di {r.server.nome} annullato.")
+        messages.success(
+            request, gettext("Ripristino di %(nome)s annullato.") % {"nome": r.server.nome}
+        )
     return redirect("eduwisp_dashboard:server_scheda", r.server.pk, "azioni")
 
 
@@ -358,9 +376,9 @@ def _codice_giusto(utente, codice):
     try:
         ok = due_passaggi.verifica(utente, codice)
     except due_passaggi.Bloccata:
-        raise gestione.Errore("verifica bloccata per troppi errori") from None
+        raise gestione.Errore(gettext("verifica bloccata per troppi errori")) from None
     if not ok:
-        raise gestione.Errore("codice di verifica sbagliato")
+        raise gestione.Errore(gettext("codice di verifica sbagliato"))
 
 
 def _esito_gestione(request, s, voce, errore, **campi):
@@ -401,15 +419,15 @@ def gestione_proxy(request, pk):
             messaggio, _ = gestione.aggiungi_sito(s, sito)
         elif comando == "rimuovi":
             if request.POST.get("conferma", "").strip() != nome:
-                raise gestione.Errore("il nome scritto non è quello del sito")
+                raise gestione.Errore(gettext("il nome scritto non è quello del sito"))
             messaggio, _ = gestione.rimuovi_sito(s, nome)
         else:
-            raise gestione.Errore("comando non previsto")
+            raise gestione.Errore(gettext("comando non previsto"))
     except (gestione.Errore, OSError) as e:
         _esito_gestione(request, s, voce, str(e), sito=nome)
         return server(request, pk, "gestione", errore=str(e))
     _esito_gestione(request, s, voce, "", sito=nome)
-    messages.success(request, messaggio or "Fatto.")
+    messages.success(request, messaggio or gettext("Fatto."))
     return redirect("eduwisp_dashboard:server_scheda", s.pk, "gestione")
 
 
@@ -427,7 +445,7 @@ def gestione_certificato(request, pk):
         _esito_gestione(request, s, voce, str(e))
         return server(request, pk, "gestione", errore=str(e))
     _esito_gestione(request, s, voce, "")
-    messages.success(request, messaggio or "Fatto.")
+    messages.success(request, messaggio or gettext("Fatto."))
     return redirect("eduwisp_dashboard:server_scheda", s.pk, "gestione")
 
 
@@ -441,13 +459,13 @@ def gestione_backup(request, pk):
     try:
         _codice_giusto(request.user, request.POST.get("codice", ""))
         if request.POST.get("conferma", "").strip() != nome:
-            raise gestione.Errore("il nome scritto non è quello del server")
+            raise gestione.Errore(gettext("il nome scritto non è quello del server"))
         messaggio = gestione.togli_dal_backup(s, nome)
     except (gestione.Errore, OSError) as e:
         _esito_gestione(request, s, voce, str(e), collegato=nome)
         return server(request, pk, "gestione", errore=str(e))
     _esito_gestione(request, s, voce, "", collegato=nome)
-    messages.success(request, messaggio or "Fatto.")
+    messages.success(request, messaggio or gettext("Fatto."))
     return redirect("eduwisp_dashboard:server_scheda", s.pk, "gestione")
 
 
@@ -460,11 +478,11 @@ def gestione_collega(request, pk):
     try:
         _codice_giusto(request.user, request.POST.get("codice", ""))
         if request.POST.get("conferma", "").strip() != s.nome:
-            raise gestione.Errore("il nome scritto non è quello del server")
+            raise gestione.Errore(gettext("il nome scritto non è quello del server"))
         messaggio = gestione.collega_al_backup(s, request.POST.get("quota", "50G").strip())
     except (gestione.Errore, OSError) as e:
         _esito_gestione(request, s, voce, str(e))
         return server(request, pk, "gestione", errore=str(e))
     _esito_gestione(request, s, voce, "")
-    messages.success(request, messaggio or "Fatto.")
+    messages.success(request, messaggio or gettext("Fatto."))
     return redirect("eduwisp_dashboard:server_scheda", s.pk, "gestione")

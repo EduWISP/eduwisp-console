@@ -1,8 +1,9 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% load i18n %}
 <h1>{{ nome_azione }} <span class="nota">{{ s.nome }} · {{ s.indirizzo }}</span></h1>
 <p>{{ spiegazione }}</p>
 <form class="conferma" method="post" action="{% url 'eduwisp_dashboard:azione' s.pk tipo %}">
   {% csrf_token %}
-  <button type="submit">Conferma: {{ nome_azione|lower }} su {{ s.nome }}</button>
-  <a href="{% url 'eduwisp_dashboard:server_scheda' s.pk 'azioni' %}">Annulla</a>
+  <button type="submit">{% blocktranslate with azione=nome_azione|lower nome=s.nome %}Conferma: {{ azione }} su {{ nome }}{% endblocktranslate %}</button>
+  <a href="{% url 'eduwisp_dashboard:server_scheda' s.pk 'azioni' %}">{% translate "Annulla" %}</a>
 </form>

@@ -1,4 +1,5 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% load i18n %}
 <h1>{{ s.nome }} <span class="nota">{{ s.get_ruolo_display }} · {{ s.indirizzo }}</span></h1>
 <div class="schede" role="tablist">
 {% for chiave, nome in schede %}
@@ -6,130 +7,130 @@
 {% endfor %}
 </div>
 {% if scheda == "azioni" %}
-<p>Ogni azione chiede una conferma e resta scritta nel registro. Le azioni verdi non cancellano dati; ripristino e reinstallazione chiedono conferme in più.</p>
+<p>{% translate "Ogni azione chiede una conferma e resta scritta nel registro. Le azioni verdi non cancellano dati; ripristino e reinstallazione chiedono conferme in più." %}</p>
 <p>{% for t, nome in azioni %}<a class="pulsante" data-frammento href="{% url 'eduwisp_dashboard:azione' s.pk t %}">{{ nome }}</a> {% endfor %}</p>
-{% if si_ripristina or si_reinstalla %}<p>{% if si_ripristina %}<a class="pulsante pericolo" data-frammento href="{% url 'eduwisp_dashboard:ripristina' s.pk %}">Ripristina da un backup…</a> {% endif %}{% if si_reinstalla %}<a class="pulsante pericolo" data-frammento href="{% url 'eduwisp_dashboard:reinstalla' s.pk %}">Reinstalla il server…</a>{% endif %}</p>{% endif %}
+{% if si_ripristina or si_reinstalla %}<p>{% if si_ripristina %}<a class="pulsante pericolo" data-frammento href="{% url 'eduwisp_dashboard:ripristina' s.pk %}">{% translate "Ripristina da un backup…" %}</a> {% endif %}{% if si_reinstalla %}<a class="pulsante pericolo" data-frammento href="{% url 'eduwisp_dashboard:reinstalla' s.pk %}">{% translate "Reinstalla il server…" %}</a>{% endif %}</p>{% endif %}
 {% for r in ripristini %}{% if r.stato == "in_attesa" %}
 <form class="in-riga" method="post" action="{% url 'eduwisp_dashboard:annulla_ripristino' r.pk %}">{% csrf_token %}
-<p class="stato rosso">Ripristino dal backup {{ r.backup }} alle {{ r.parte_il|time:"H:i" }}, chiesto da {{ r.chiesto_da }}.</p>
-<button type="submit">Annulla il ripristino</button></form>
+<p class="stato rosso">{% blocktranslate with backup=r.backup ora=r.parte_il|time:"H:i" chi=r.chiesto_da %}Ripristino dal backup {{ backup }} alle {{ ora }}, chiesto da {{ chi }}.{% endblocktranslate %}</p>
+<button type="submit">{% translate "Annulla il ripristino" %}</button></form>
 {% endif %}{% endfor %}
 {% for r in reinstallazioni %}{% if r.stato == "in_attesa" %}
 <form class="in-riga" method="post" action="{% url 'eduwisp_dashboard:annulla_reinstallazione' r.pk %}">{% csrf_token %}
-<p class="stato rosso">Reinstallazione con {{ r.iso }} alle {{ r.parte_il|time:"H:i" }}, chiesta da {{ r.chiesta_da }}.</p>
-<button type="submit">Annulla la reinstallazione</button></form>
+<p class="stato rosso">{% blocktranslate with iso=r.iso ora=r.parte_il|time:"H:i" chi=r.chiesta_da %}Reinstallazione con {{ iso }} alle {{ ora }}, chiesta da {{ chi }}.{% endblocktranslate %}</p>
+<button type="submit">{% translate "Annulla la reinstallazione" %}</button></form>
 {% endif %}{% endfor %}
-{% if d.ultimo_ripristino.esito %}<p>Ultimo ripristino: {% if d.ultimo_ripristino.esito == "riuscito" %}<span class="stato verde">riuscito</span>{% elif d.ultimo_ripristino.esito == "in corso" %}in corso{% else %}<span class="stato rosso">{{ d.ultimo_ripristino.esito }}</span>{% endif %} {{ d.ultimo_ripristino.fine }} <span class="nota">{{ d.ultimo_ripristino.backup }}</span></p>{% endif %}
-{% if d.ultimo_aggiornamento.esito %}<p>Ultimo aggiornamento dei pacchetti: {% if d.ultimo_aggiornamento.esito == "success" %}<span class="stato verde">riuscito</span>{% elif d.ultimo_aggiornamento.esito == "in corso" %}in corso{% else %}<span class="stato rosso">{{ d.ultimo_aggiornamento.esito }}</span>{% endif %} {{ d.ultimo_aggiornamento.fine }}</p>{% endif %}
-<h2>Azioni fatte</h2>
-<table><thead><tr><th>Quando</th><th>Azione</th><th>Chi</th><th>Esito</th></tr></thead><tbody>
+{% if d.ultimo_ripristino.esito %}<p>{% translate "Ultimo ripristino:" %} {% if d.ultimo_ripristino.esito == "riuscito" %}<span class="stato verde">{% translate "riuscito" %}</span>{% elif d.ultimo_ripristino.esito == "in corso" %}{% translate "in corso" %}{% else %}<span class="stato rosso">{{ d.ultimo_ripristino.esito }}</span>{% endif %} {{ d.ultimo_ripristino.fine }} <span class="nota">{{ d.ultimo_ripristino.backup }}</span></p>{% endif %}
+{% if d.ultimo_aggiornamento.esito %}<p>{% translate "Ultimo aggiornamento dei pacchetti:" %} {% if d.ultimo_aggiornamento.esito == "success" %}<span class="stato verde">{% translate "riuscito" %}</span>{% elif d.ultimo_aggiornamento.esito == "in corso" %}{% translate "in corso" %}{% else %}<span class="stato rosso">{{ d.ultimo_aggiornamento.esito }}</span>{% endif %} {{ d.ultimo_aggiornamento.fine }}</p>{% endif %}
+<h2>{% translate "Azioni fatte" %}</h2>
+<table><thead><tr><th>{% translate "Quando" %}</th><th>{% translate "Azione" %}</th><th>{% translate "Chi" %}</th><th>{% translate "Esito" %}</th></tr></thead><tbody>
 {% for a in storia %}<tr><td>{{ a.chiesta_il|date:"j M Y H:i" }}</td><td>{{ a.get_tipo_display }}</td><td>{{ a.chiesta_da|default:"—" }}</td><td>{% if a.riuscita %}<span class="stato verde">{{ a.esito }}</span>{% else %}<span class="stato rosso">{{ a.esito }}</span>{% endif %} <span class="nota">{{ a.messaggio }}</span></td></tr>
-{% empty %}<tr><td colspan="4">Nessuna azione su questo server.</td></tr>{% endfor %}
+{% empty %}<tr><td colspan="4">{% translate "Nessuna azione su questo server." %}</td></tr>{% endfor %}
 </tbody></table>
-{% if reinstallazioni %}<h2>Reinstallazioni</h2>
-<table><thead><tr><th>Chiesta il</th><th>ISO</th><th>Chi</th><th>Stato</th></tr></thead><tbody>
+{% if reinstallazioni %}<h2>{% translate "Reinstallazioni" %}</h2>
+<table><thead><tr><th>{% translate "Chiesta il" %}</th><th>ISO</th><th>{% translate "Chi" %}</th><th>{% translate "Stato" %}</th></tr></thead><tbody>
 {% for r in reinstallazioni %}<tr><td>{{ r.chiesta_il|date:"j M Y H:i" }}</td><td>{{ r.iso }}</td><td>{{ r.chiesta_da|default:"—" }}</td><td>{% if r.stato == "avviata" %}<span class="stato verde">{{ r.get_stato_display }}</span>{% elif r.stato == "errore" %}<span class="stato rosso">{{ r.get_stato_display }}</span>{% else %}{{ r.get_stato_display }}{% endif %} <span class="nota">{{ r.messaggio }}</span></td></tr>{% endfor %}
 </tbody></table>{% endif %}
-{% if ripristini %}<h2>Ripristini</h2>
-<table><thead><tr><th>Chiesto il</th><th>Backup</th><th>Chi</th><th>Stato</th></tr></thead><tbody>
+{% if ripristini %}<h2>{% translate "Ripristini" %}</h2>
+<table><thead><tr><th>{% translate "Chiesto il" %}</th><th>{% translate "Backup" %}</th><th>{% translate "Chi" %}</th><th>{% translate "Stato" %}</th></tr></thead><tbody>
 {% for r in ripristini %}<tr><td>{{ r.chiesto_il|date:"j M Y H:i" }}</td><td>{{ r.backup }}</td><td>{{ r.chiesto_da|default:"—" }}</td><td>{% if r.stato == "avviata" %}<span class="stato verde">{{ r.get_stato_display }}</span>{% elif r.stato == "errore" %}<span class="stato rosso">{{ r.get_stato_display }}</span>{% else %}{{ r.get_stato_display }}{% endif %} <span class="nota">{{ r.messaggio }}</span></td></tr>{% endfor %}
 </tbody></table>{% endif %}
 {% elif scheda == "gestione" %}
-<p>Le stesse funzioni del pannello di gestione del server, da qui. Ogni modifica chiede il codice di verifica e resta scritta nel registro e nei log di sicurezza.</p>
-{% if errore %}<p class="stato rosso" role="alert">Non fatto: {{ errore }}.</p>{% endif %}
+<p>{% translate "Le stesse funzioni del pannello di gestione del server, da qui. Ogni modifica chiede il codice di verifica e resta scritta nel registro e nei log di sicurezza." %}</p>
+{% if errore %}<p class="stato rosso" role="alert">{% blocktranslate %}Non fatto: {{ errore }}.{% endblocktranslate %}</p>{% endif %}
 {% if "proxy" in funzioni %}
-<h2>Siti pubblicati dal proxy</h2>
-<table><thead><tr><th>Nome</th><th>Domini</th><th>Server di destinazione</th><th></th></tr></thead><tbody>
+<h2>{% translate "Siti pubblicati dal proxy" %}</h2>
+<table><thead><tr><th>{% translate "Nome" %}</th><th>{% translate "Domini" %}</th><th>{% translate "Server di destinazione" %}</th><th></th></tr></thead><tbody>
 {% for x in siti %}<tr><td>{{ x.name }}</td><td>{{ x.domains|join:", " }}</td><td>{{ x.address }}:{{ x.port }}</td>
-<td><details><summary>Togli…</summary>
+<td><details><summary>{% translate "Togli…" %}</summary>
 <form class="lungo" method="post" action="{% url 'eduwisp_dashboard:gestione_proxy' s.pk %}">{% csrf_token %}
 <input type="hidden" name="comando" value="rimuovi"><input type="hidden" name="name" value="{{ x.name }}">
-<label>Scrivi il nome del sito: <strong>{{ x.name }}</strong> <input name="conferma" autocomplete="off" required></label>
-<label>Codice di verifica <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
-<button type="submit" class="pericolo">Togli il sito</button></form></details></td></tr>
-{% empty %}<tr><td colspan="4">{% if errore %}Elenco non disponibile.{% else %}Nessun sito pubblicato.{% endif %}</td></tr>{% endfor %}
+<label>{% translate "Scrivi il nome del sito:" %} <strong>{{ x.name }}</strong> <input name="conferma" autocomplete="off" required></label>
+<label>{% translate "Codice di verifica" %} <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+<button type="submit" class="pericolo">{% translate "Togli il sito" %}</button></form></details></td></tr>
+{% empty %}<tr><td colspan="4">{% if errore %}{% translate "Elenco non disponibile." %}{% else %}{% translate "Nessun sito pubblicato." %}{% endif %}</td></tr>{% endfor %}
 </tbody></table>
-<h3>Aggiungi un sito</h3>
+<h3>{% translate "Aggiungi un sito" %}</h3>
 <form class="lungo" method="post" action="{% url 'eduwisp_dashboard:gestione_proxy' s.pk %}">{% csrf_token %}
 <input type="hidden" name="comando" value="aggiungi">
-<label>Nome (minuscole, cifre, _) <input name="name" required pattern="[a-z0-9][a-z0-9_]{0,62}" autocomplete="off"></label>
-<label>Domini (separati da spazi) <input name="domains" required autocomplete="off"></label>
-<label>Indirizzo del server di destinazione <input name="address" required autocomplete="off"></label>
-<label>Porta <input name="port" value="8443" inputmode="numeric" required></label>
-<label>Codice di verifica <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
-<button type="submit">Aggiungi il sito</button></form>
+<label>{% translate "Nome (minuscole, cifre, _)" %} <input name="name" required pattern="[a-z0-9][a-z0-9_]{0,62}" autocomplete="off"></label>
+<label>{% translate "Domini (separati da spazi)" %} <input name="domains" required autocomplete="off"></label>
+<label>{% translate "Indirizzo del server di destinazione" %} <input name="address" required autocomplete="off"></label>
+<label>{% translate "Porta" %} <input name="port" value="8443" inputmode="numeric" required></label>
+<label>{% translate "Codice di verifica" %} <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+<button type="submit">{% translate "Aggiungi il sito" %}</button></form>
 {% endif %}
 {% if "backup" in funzioni %}
-<h2>Server autorizzati sul backup</h2>
-<p class="nota">Ogni server può solo aggiungere backup al proprio archivio e mandare i log di sicurezza. Per collegarne uno nuovo, apri la sua scheda Gestione.</p>
-<table><thead><tr><th>Server</th><th>Indirizzo</th><th>Quota</th><th>Aggiunto da</th><th></th></tr></thead><tbody>
-{% for x in autorizzati %}<tr><td>{{ x.name }}</td><td>{{ x.address }}</td><td>{{ x.quota|default:"" }}</td><td>{% if x.dalla_dashboard %}dashboard{% else %}Ansible{% endif %}</td>
-<td>{% if x.dalla_dashboard %}<details><summary>Togli l'accesso…</summary>
+<h2>{% translate "Server autorizzati sul backup" %}</h2>
+<p class="nota">{% translate "Ogni server può solo aggiungere backup al proprio archivio e mandare i log di sicurezza. Per collegarne uno nuovo, apri la sua scheda Gestione." %}</p>
+<table><thead><tr><th>{% translate "Server" %}</th><th>{% translate "Indirizzo" %}</th><th>{% translate "Quota" %}</th><th>{% translate "Aggiunto da" %}</th><th></th></tr></thead><tbody>
+{% for x in autorizzati %}<tr><td>{{ x.name }}</td><td>{{ x.address }}</td><td>{{ x.quota|default:"" }}</td><td>{% if x.dalla_dashboard %}{% translate "dashboard" %}{% else %}Ansible{% endif %}</td>
+<td>{% if x.dalla_dashboard %}<details><summary>{% translate "Togli l'accesso…" %}</summary>
 <form class="lungo" method="post" action="{% url 'eduwisp_dashboard:gestione_backup' s.pk %}">{% csrf_token %}
 <input type="hidden" name="name" value="{{ x.name }}">
-<p class="nota">L'archivio resta sul backup: si toglie solo la possibilità di scriverci e di mandare log.</p>
-<label>Scrivi il nome del server: <strong>{{ x.name }}</strong> <input name="conferma" autocomplete="off" required></label>
-<label>Codice di verifica <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
-<button type="submit" class="pericolo">Togli l'accesso</button></form></details>{% endif %}</td></tr>
-{% empty %}<tr><td colspan="5">{% if errore %}Elenco non disponibile.{% else %}Nessun server autorizzato.{% endif %}</td></tr>{% endfor %}
+<p class="nota">{% translate "L'archivio resta sul backup: si toglie solo la possibilità di scriverci e di mandare log." %}</p>
+<label>{% translate "Scrivi il nome del server:" %} <strong>{{ x.name }}</strong> <input name="conferma" autocomplete="off" required></label>
+<label>{% translate "Codice di verifica" %} <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+<button type="submit" class="pericolo">{% translate "Togli l'accesso" %}</button></form></details>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5">{% if errore %}{% translate "Elenco non disponibile." %}{% else %}{% translate "Nessun server autorizzato." %}{% endif %}</td></tr>{% endfor %}
 </tbody></table>
 {% endif %}
 {% if "collega" in funzioni and ha_backup %}
-<h2>Collega al backup</h2>
-<p>Per un server appena installato: crea sul server la chiave del backup e il certificato dei log, li autorizza sul server di backup, poi manda lì gli archivi (cifrati, in sola aggiunta) e i log di sicurezza. Parte subito un primo backup.</p>
+<h2>{% translate "Collega al backup" %}</h2>
+<p>{% translate "Per un server appena installato: crea sul server la chiave del backup e il certificato dei log, li autorizza sul server di backup, poi manda lì gli archivi (cifrati, in sola aggiunta) e i log di sicurezza. Parte subito un primo backup." %}</p>
 <form class="lungo" method="post" action="{% url 'eduwisp_dashboard:gestione_collega' s.pk %}">{% csrf_token %}
-<label>Spazio massimo sul backup <input name="quota" value="50G" required pattern="[1-9][0-9]{0,4}G"></label>
-<label>Scrivi il nome del server: <strong>{{ s.nome }}</strong> <input name="conferma" autocomplete="off" required></label>
-<label>Codice di verifica <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
-<button type="submit">Collega al backup</button></form>
+<label>{% translate "Spazio massimo sul backup" %} <input name="quota" value="50G" required pattern="[1-9][0-9]{0,4}G"></label>
+<label>{% translate "Scrivi il nome del server:" %} <strong>{{ s.nome }}</strong> <input name="conferma" autocomplete="off" required></label>
+<label>{% translate "Codice di verifica" %} <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+<button type="submit">{% translate "Collega al backup" %}</button></form>
 {% endif %}
 {% if "certificato" in funzioni %}
-<h2>Certificato HTTPS</h2>
-<p class="nota">Se i certificati arrivano da fuori (per esempio un certificato wildcard distribuito con Ansible), qui non serve fare niente: dopo il deposito basta «Ricarica il certificato» nella scheda Azioni.</p>
+<h2>{% translate "Certificato HTTPS" %}</h2>
+<p class="nota">{% translate "Se i certificati arrivano da fuori (per esempio un certificato wildcard distribuito con Ansible), qui non serve fare niente: dopo il deposito basta «Ricarica il certificato» nella scheda Azioni." %}</p>
 <form class="lungo" method="post" action="{% url 'eduwisp_dashboard:gestione_certificato' s.pk %}">{% csrf_token %}
 <input type="hidden" name="comando" value="rinnova">
-<label>Codice di verifica <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
-<button type="submit">Rinnova ora il certificato Let's Encrypt</button></form>
-<h3>Chiedi un certificato a Let's Encrypt</h3>
-<p class="nota">Verifica via HTTP: il sito deve essere raggiungibile da Internet sulla porta 80, anche attraverso il proxy. Può volerci qualche minuto.</p>
+<label>{% translate "Codice di verifica" %} <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+<button type="submit">{% translate "Rinnova ora il certificato Let's Encrypt" %}</button></form>
+<h3>{% translate "Chiedi un certificato a Let's Encrypt" %}</h3>
+<p class="nota">{% translate "Verifica via HTTP: il sito deve essere raggiungibile da Internet sulla porta 80, anche attraverso il proxy. Può volerci qualche minuto." %}</p>
 <form class="lungo" method="post" action="{% url 'eduwisp_dashboard:gestione_certificato' s.pk %}">{% csrf_token %}
 <input type="hidden" name="comando" value="letsencrypt">
-<label>Email per gli avvisi di scadenza <input name="email" type="email" required></label>
-<label>Codice di verifica <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
-<button type="submit">Chiedi il certificato</button></form>
+<label>{% translate "Email per gli avvisi di scadenza" %} <input name="email" type="email" required></label>
+<label>{% translate "Codice di verifica" %} <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+<button type="submit">{% translate "Chiedi il certificato" %}</button></form>
 {% endif %}
-{% elif not u %}<p>Stato mai letto.</p>
-{% elif not u.ok %}<p class="stato rosso">Non raggiungibile alla lettura del {{ u.letta_il|date:"j M H:i" }}: {{ u.errore }}</p>
+{% elif not u %}<p>{% translate "Stato mai letto." %}</p>
+{% elif not u.ok %}<p class="stato rosso">{% blocktranslate with quando=u.letta_il|date:"j M H:i" errore=u.errore %}Non raggiungibile alla lettura del {{ quando }}: {{ errore }}{% endblocktranslate %}</p>
 {% elif scheda == "riepilogo" %}
 <div class="riquadri">
-  <div class="riquadro"><span class="numero">{% if problemi %}{{ problemi|length }}{% else %}0{% endif %}</span>da guardare</div>
-  <div class="riquadro"><span class="numero">{{ d.lynis|default:"—" }}</span>punteggio Lynis</div>
-  <div class="riquadro"><span class="numero">{{ d.aggiornamenti.disponibili }}</span>aggiornamenti ({{ d.aggiornamenti.sicurezza }} di sicurezza)</div>
-  <div class="riquadro"><span class="numero">{{ d.carico }}</span>carico</div>
+  <div class="riquadro"><span class="numero">{% if problemi %}{{ problemi|length }}{% else %}0{% endif %}</span>{% translate "da guardare" %}</div>
+  <div class="riquadro"><span class="numero">{{ d.lynis|default:"—" }}</span>{% translate "punteggio Lynis" %}</div>
+  <div class="riquadro"><span class="numero">{{ d.aggiornamenti.disponibili }}</span>{% blocktranslate with n=d.aggiornamenti.sicurezza %}aggiornamenti ({{ n }} di sicurezza){% endblocktranslate %}</div>
+  <div class="riquadro"><span class="numero">{{ d.carico }}</span>{% translate "carico" %}</div>
 </div>
-{% if problemi %}<p class="stato rosso">{{ problemi|join:", " }}</p>{% else %}<p class="stato verde">Tutto a posto</p>{% endif %}
+{% if problemi %}<p class="stato rosso">{{ problemi|join:", " }}</p>{% else %}<p class="stato verde">{% translate "Tutto a posto" %}</p>{% endif %}
 <table><tbody>
-  <tr><th>Nome</th><td>{{ d.nome }}</td></tr>
-  <tr><th>Versione installata</th><td>{{ d.versione_iso|default:"—" }}</td></tr>
-  <tr><th>Acceso da</th><td>{% widthratio d.acceso_da_s 86400 1 as gg %}{{ gg }} giorn{{ gg|pluralize:"o,i" }}</td></tr>
-  <tr><th>Riavvio richiesto</th><td>{{ d.riavvio_richiesto|yesno:"sì,no" }}</td></tr>
-  <tr><th>Letto il</th><td>{{ u.letta_il|date:"j M Y H:i" }}</td></tr>
+  <tr><th>{% translate "Nome" %}</th><td>{{ d.nome }}</td></tr>
+  <tr><th>{% translate "Versione installata" %}</th><td>{{ d.versione_iso|default:"—" }}</td></tr>
+  <tr><th>{% translate "Acceso da" %}</th><td>{% widthratio d.acceso_da_s 86400 1 as gg %}{% blocktranslate count n=gg|add:0 %}{{ n }} giorno{% plural %}{{ n }} giorni{% endblocktranslate %}</td></tr>
+  <tr><th>{% translate "Riavvio richiesto" %}</th><td>{{ d.riavvio_richiesto|yesno:"sì,no" }}</td></tr>
+  <tr><th>{% translate "Letto il" %}</th><td>{{ u.letta_il|date:"j M Y H:i" }}</td></tr>
 </tbody></table>
 {% elif scheda == "dischi" %}
-<table><thead><tr><th>Punto</th><th>Dimensione</th><th>Usato</th></tr></thead><tbody>
+<table><thead><tr><th>{% translate "Punto" %}</th><th>{% translate "Dimensione" %}</th><th>{% translate "Usato" %}</th></tr></thead><tbody>
 {% for x in d.dischi %}<tr><td>{{ x.punto }}</td><td>{{ x.totale_gb }} GB</td><td>{% if x.usato_pct >= 85 %}<span class="stato rosso">{{ x.usato_pct }}%</span>{% else %}{{ x.usato_pct }}%{% endif %}</td></tr>{% endfor %}
 </tbody></table>
 {% elif scheda == "servizi" %}
-{% if d.servizi_falliti %}<table><thead><tr><th>Servizi fermi</th></tr></thead><tbody>{% for x in d.servizi_falliti %}<tr><td><span class="stato rosso">{{ x }}</span></td></tr>{% endfor %}</tbody></table>
-{% else %}<p class="stato verde">Nessun servizio fermo.</p>{% endif %}
+{% if d.servizi_falliti %}<table><thead><tr><th>{% translate "Servizi fermi" %}</th></tr></thead><tbody>{% for x in d.servizi_falliti %}<tr><td><span class="stato rosso">{{ x }}</span></td></tr>{% endfor %}</tbody></table>
+{% else %}<p class="stato verde">{% translate "Nessun servizio fermo." %}</p>{% endif %}
 {% elif scheda == "backup" %}
-<table><thead><tr><th>Unità</th><th>Esito</th><th>Ultima fine</th></tr></thead><tbody>
-{% for x in d.backup %}<tr><td>{{ x.unita }}</td><td>{% if x.esito == "success" %}<span class="stato verde">Riuscito</span>{% elif x.esito %}<span class="stato rosso">{{ x.esito }}</span>{% else %}—{% endif %}</td><td>{{ x.fine|default:"—" }}</td></tr>
-{% empty %}<tr><td colspan="3">Nessuna unità di backup su questo server.</td></tr>{% endfor %}
+<table><thead><tr><th>{% translate "Unità" %}</th><th>{% translate "Esito" %}</th><th>{% translate "Ultima fine" %}</th></tr></thead><tbody>
+{% for x in d.backup %}<tr><td>{{ x.unita }}</td><td>{% if x.esito == "success" %}<span class="stato verde">{% translate "Riuscito" %}</span>{% elif x.esito %}<span class="stato rosso">{{ x.esito }}</span>{% else %}—{% endif %}</td><td>{{ x.fine|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="3">{% translate "Nessuna unità di backup su questo server." %}</td></tr>{% endfor %}
 </tbody></table>
 {% else %}
-<table><thead><tr><th>Certificato</th><th>Scade il</th><th>Giorni</th></tr></thead><tbody>
+<table><thead><tr><th>{% translate "Certificato" %}</th><th>{% translate "Scade il" %}</th><th>{% translate "Giorni" %}</th></tr></thead><tbody>
 {% for x in d.certificati %}<tr><td>{{ x.file }}</td><td>{{ x.scade }}</td><td>{% if x.giorni < 15 %}<span class="stato rosso">{{ x.giorni }}</span>{% else %}{{ x.giorni }}{% endif %}</td></tr>
-{% empty %}<tr><td colspan="3">Nessun certificato del sito su questo server.</td></tr>{% endfor %}
+{% empty %}<tr><td colspan="3">{% translate "Nessun certificato del sito su questo server." %}</td></tr>{% endfor %}
 </tbody></table>
 {% endif %}

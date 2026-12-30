@@ -1,17 +1,18 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
-<h1>Tutti i server</h1>
-<form class="azioni" method="post" action="{% url 'eduwisp_dashboard:leggi_ora' %}">{% csrf_token %}<button>Leggi lo stato adesso</button></form>
+{% load i18n %}
+<h1>{% translate "Tutti i server" %}</h1>
+<form class="azioni" method="post" action="{% url 'eduwisp_dashboard:leggi_ora' %}">{% csrf_token %}<button>{% translate "Leggi lo stato adesso" %}</button></form>
 <table>
-  <thead><tr><th>Server</th><th>Ruolo</th><th>Stato</th><th>Ultima lettura</th></tr></thead>
+  <thead><tr><th>{% translate "Server" %}</th><th>{% translate "Ruolo" %}</th><th>{% translate "Stato" %}</th><th>{% translate "Ultima lettura" %}</th></tr></thead>
   <tbody>
   {% for r in righe %}
     <tr><td><a href="{% url 'eduwisp_dashboard:server' r.server.pk %}" data-frammento>{{ r.server.nome }}</a></td>
       <td>{{ r.server.get_ruolo_display }}</td>
-      <td>{% if r.problemi %}<span class="stato rosso">{{ r.problemi|join:", " }}</span>{% else %}<span class="stato verde">Tutto a posto</span>{% endif %}</td>
+      <td>{% if r.problemi %}<span class="stato rosso">{{ r.problemi|join:", " }}</span>{% else %}<span class="stato verde">{% translate "Tutto a posto" %}</span>{% endif %}</td>
       <td>{{ r.ultima.letta_il|date:"j M H:i"|default:"—" }}</td></tr>
   {% empty %}
-    <tr><td colspan="4">Nessun server. Si aggiungono dalle impostazioni o con il playbook della dashboard.</td></tr>
+    <tr><td colspan="4">{% translate "Nessun server. Si aggiungono dalle impostazioni o con il playbook della dashboard." %}</td></tr>
   {% endfor %}
   </tbody>
 </table>
-<p class="nota">La dashboard legge lo stato con una chiave che sui server può lanciare solo il comando di stato. Le azioni sono nella scheda Azioni di ogni server, ognuna con la sua chiave e una conferma.</p>
+<p class="nota">{% translate "La dashboard legge lo stato con una chiave che sui server può lanciare solo il comando di stato. Le azioni sono nella scheda Azioni di ogni server, ognuna con la sua chiave e una conferma." %}</p>

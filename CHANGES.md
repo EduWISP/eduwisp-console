@@ -2,6 +2,7 @@
 
 ## Non rilasciato / Unreleased
 
+- Pagine e messaggi traducibili e menu della lingua nella testata (ADR-0049). *Translatable pages and language menu.*
 - **Collegare un server al backup dalla dashboard** (ADR-0044, passo 2): nella scheda Gestione del server «Collega al backup» crea chiave e certificato dei log sul server, lo autorizza sul backup (archivio in sola aggiunta, quota, impronta dei log, firewall) e punta lì archivio e log, verificando la chiave del backup che la dashboard conosce. Se l'ultimo passo non riesce, l'accesso viene tolto di nuovo. Sul backup la scheda Gestione elenca i server autorizzati e toglie l'accesso a quelli aggiunti dalla dashboard (l'archivio resta). Funzioni nuove dell'agente: `backup` e `collega`, con le loro chiavi. / *Link a new server to the backup from the dashboard.*
 
 - **Scheda «Gestione»** (ADR-0044, «tutto dalla dashboard», primo passo): le funzioni del pannello di gestione dalla dashboard. Sul proxy elenco, aggiunta e rimozione dei siti pubblicati; sui server di scuola e famiglia rinnovo e richiesta del certificato a Let's Encrypt. Nuovo agente `eduwisp-gestione`, una chiave per funzione (`chiave-gestione-proxy`, `chiave-gestione-certificato`), che passa la richiesta agli stessi servizi del pannello. Ogni modifica chiede il codice di verifica e resta nel registro e nei log di sicurezza. / *“Management” tab: panel functions from the dashboard.*

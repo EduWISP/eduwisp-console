@@ -251,3 +251,14 @@ def test_chiave_solo_dall_elenco_fisso(settings):
     assert raccolta.chiave("backup") == "/chiavi/chiave-backup"
     with pytest.raises(ValueError):
         raccolta.chiave("../../root/.ssh/id_ed25519")
+
+
+def test_menu_della_lingua_senza_script_nella_pagina(client, server):
+    """La CSP del sito blocca gli script nella pagina: il menu si invia con il suo pulsante."""
+    client.force_login(amministratore())
+    html = client.get("/dashboard/").content.decode()
+    assert 'name="language"' in html and "onchange" not in html
+    assert '<html lang="it">' in html
+    r = client.post("/i18n/setlang/", {"language": "en", "next": "/dashboard/"})
+    assert r.status_code == 302
+    assert '<html lang="en">' in client.get("/dashboard/").content.decode()

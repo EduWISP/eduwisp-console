@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% load i18n %}
 {% load static %}
-<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+{% get_current_language as lingua %}<html lang="{{ lingua }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>{% block title %}{% endblock %} · EduWISP Dashboard</title>
 <link rel="stylesheet" href="{% static 'eduwisp_dashboard/dashboard.css' %}"></head>
 <body><main class="pagina-sola">{% block content %}{% endblock %}</main></body></html>
