@@ -15,6 +15,7 @@ import subprocess
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from . import raccolta
 from .models import Ripristino, Ruolo, StatoReinstallazione
@@ -28,10 +29,12 @@ def _invia(args, riga: str):
     try:
         r = subprocess.run(args, input=riga.encode(), capture_output=True, timeout=120, check=False)
     except subprocess.TimeoutExpired:
-        raise Errore("il server non ha risposto in tempo") from None
+        raise Errore(gettext("il server non ha risposto in tempo")) from None
     uscita = r.stdout[: raccolta.MASSIMO_BYTE].decode("utf-8", errors="replace").strip()
     if not uscita.startswith("{"):
-        raise Errore(r.stderr[:300].decode(errors="replace").strip() or "server non raggiungibile")
+        raise Errore(
+            r.stderr[:300].decode(errors="replace").strip() or gettext("server non raggiungibile")
+        )
     return uscita
 
 
@@ -40,34 +43,34 @@ def _chiedi(server, richiesta, invia=None):
         args = raccolta.comando(server, raccolta.chiave("ripristina"), kh)
         d = json.loads((invia or _invia)(args, json.dumps(richiesta) + "\n"))
     if not isinstance(d, dict) or d.get("azione") != "ripristina":
-        raise Errore("risposta del server non valida")
+        raise Errore(gettext("risposta del server non valida"))
     return d
 
 
 def elenco(server, invia=None):
     """I backup del server, dal più recente, letti dal suo archivio."""
     if server.ruolo not in RUOLI:
-        raise Errore("questo server non ha dati da ripristinare")
+        raise Errore(gettext("questo server non ha dati da ripristinare"))
     d = _chiedi(server, {"comando": "elenco"}, invia)
     if d.get("esito") != "elenco":
         raise Errore(str(d.get("messaggio", "elenco dei backup non disponibile"))[:300])
     nomi = d.get("backup")
     if not isinstance(nomi, list):
-        raise Errore("risposta del server non valida")
+        raise Errore(gettext("risposta del server non valida"))
     return [n for n in nomi if isinstance(n, str) and 0 < len(n) <= 100][:200]
 
 
 def programma(server, utente, backup, invia=None):
     if server.ruolo not in RUOLI:
-        raise Errore("questo server non ha dati da ripristinare")
+        raise Errore(gettext("questo server non ha dati da ripristinare"))
     if server.ripristini.filter(stato__in=APERTI).exists():
-        raise Errore("c'è già un ripristino in corso per questo server")
+        raise Errore(gettext("c'è già un ripristino in corso per questo server"))
     if server.reinstallazioni.filter(stato__in=APERTI).exists():
-        raise Errore("c'è una reinstallazione in corso per questo server")
+        raise Errore(gettext("c'è una reinstallazione in corso per questo server"))
     # Il nome usato da qui in poi è quello dell'elenco del server, non il testo ricevuto.
     scelto = next((n for n in elenco(server, invia) if n == backup), None)
     if scelto is None:
-        raise Errore("backup non presente nell'archivio del server")
+        raise Errore(gettext("backup non presente nell'archivio del server"))
     with transaction.atomic():
         r = Ripristino.objects.create(
             server=server, backup=scelto, chiesto_da=utente, parte_il=timezone.now() + ATTESA
@@ -91,7 +94,7 @@ def annulla(r, utente):
     with transaction.atomic():
         r = Ripristino.objects.select_for_update().get(pk=r.pk)
         if r.stato != StatoReinstallazione.IN_ATTESA:
-            raise Errore("il ripristino non è più annullabile")
+            raise Errore(gettext("il ripristino non è più annullabile"))
         r.stato, r.chiuso_da, r.messaggio = StatoReinstallazione.ANNULLATA, utente, "annullato"
         r.save(update_fields=["stato", "chiuso_da", "messaggio"])
     traccia(f"ripristino annullato: server={r.server.nome} da={utente} id={r.pk}")

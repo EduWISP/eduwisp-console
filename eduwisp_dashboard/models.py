@@ -5,12 +5,13 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class Ruolo(models.TextChoices):
-    SERVER = "server", "server (scuola o famiglia)"
-    BACKUP = "backup", "backup"
-    PROXY = "proxy", "proxy"
+    SERVER = "server", _("server (scuola o famiglia)")
+    BACKUP = "backup", _("backup")
+    PROXY = "proxy", _("proxy")
 
 
 def _impronta_host(valore):
@@ -33,8 +34,8 @@ class Server(models.Model):
     attivo = models.BooleanField("attivo", default=True)
 
     class Meta:
-        verbose_name = "server"
-        verbose_name_plural = "server"
+        verbose_name = _("server")
+        verbose_name_plural = _("server")
         ordering = ["ruolo", "nome"]
 
     def __str__(self):
@@ -46,9 +47,9 @@ class Server(models.Model):
 
 
 class TipoAzione(models.TextChoices):
-    AGGIORNA = "aggiorna", "Aggiorna i pacchetti"
-    BACKUP = "backup", "Backup adesso"
-    CERTIFICATO = "certificato", "Ricarica il certificato"
+    AGGIORNA = "aggiorna", _("Aggiorna i pacchetti")
+    BACKUP = "backup", _("Backup adesso")
+    CERTIFICATO = "certificato", _("Ricarica il certificato")
 
 
 # Quali azioni hanno senso per ogni ruolo. Il server di backup non fa backup di sé dalla
@@ -87,8 +88,8 @@ class Azione(models.Model):
     messaggio = models.CharField(max_length=300, blank=True)
 
     class Meta:
-        verbose_name = "azione"
-        verbose_name_plural = "azioni"
+        verbose_name = _("azione")
+        verbose_name_plural = _("azioni")
         ordering = ["-chiesta_il"]
 
     def __str__(self):
@@ -107,8 +108,8 @@ class Lettura(models.Model):
     dati = models.JSONField(default=dict, blank=True)
 
     class Meta:
-        verbose_name = "lettura dello stato"
-        verbose_name_plural = "letture dello stato"
+        verbose_name = _("lettura dello stato")
+        verbose_name_plural = _("letture dello stato")
         ordering = ["-letta_il"]
 
     def __str__(self):
@@ -116,11 +117,11 @@ class Lettura(models.Model):
 
 
 class StatoReinstallazione(models.TextChoices):
-    IN_ATTESA = "in_attesa", "in attesa"
-    ANNULLATA = "annullata", "annullata"
-    IN_CORSO = "in_corso", "in corso"
-    AVVIATA = "avviata", "avviata"
-    ERRORE = "errore", "errore"
+    IN_ATTESA = "in_attesa", _("in attesa")
+    ANNULLATA = "annullata", _("annullata")
+    IN_CORSO = "in_corso", _("in corso")
+    AVVIATA = "avviata", _("avviata")
+    ERRORE = "errore", _("errore")
 
 
 class Reinstallazione(models.Model):
@@ -142,8 +143,8 @@ class Reinstallazione(models.Model):
     messaggio = models.CharField(max_length=300, blank=True)
 
     class Meta:
-        verbose_name = "reinstallazione"
-        verbose_name_plural = "reinstallazioni"
+        verbose_name = _("reinstallazione")
+        verbose_name_plural = _("reinstallazioni")
         ordering = ["-chiesta_il"]
 
     def __str__(self):
@@ -169,8 +170,8 @@ class Ripristino(models.Model):
     messaggio = models.CharField(max_length=300, blank=True)
 
     class Meta:
-        verbose_name = "ripristino"
-        verbose_name_plural = "ripristini"
+        verbose_name = _("ripristino")
+        verbose_name_plural = _("ripristini")
         ordering = ["-chiesto_il"]
 
     def __str__(self):

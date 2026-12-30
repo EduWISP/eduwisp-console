@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% load i18n %}
 {% load static %}
-<html lang="it">
+{% get_current_language as lingua %}<html lang="{{ lingua }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,24 +12,25 @@
 <script src="{% static 'eduwisp_dashboard/dashboard.js' %}" defer></script>
 </head>
 <body>
-<a class="salta" href="#contenuto">Vai al contenuto</a>
+<a class="salta" href="#contenuto">{% translate "Vai al contenuto" %}</a>
 <header class="testata">
   <strong>EduWISP Dashboard</strong>
-  <span class="chi">{{ user.get_full_name|default:user.get_username }} · amministratore di sistema</span>
-  {% url 'eduwisp_users:sicurezza' as sicurezza %}{% if sicurezza %}<a href="{{ sicurezza }}">Sicurezza</a>{% endif %}
-  <form method="post" action="{% url 'eduwisp_dashboard:esci' %}">{% csrf_token %}<button class="link">Esci</button></form>
+  <span class="chi">{{ user.get_full_name|default:user.get_username }} · {% translate "amministratore di sistema" %}</span>
+  {% url 'eduwisp_users:sicurezza' as sicurezza %}{% if sicurezza %}<a href="{{ sicurezza }}">{% translate "Sicurezza" %}</a>{% endif %}
+  {% include "eduwisp_dashboard/_lingua.html" %}
+  <form method="post" action="{% url 'eduwisp_dashboard:esci' %}">{% csrf_token %}<button class="link">{% translate "Esci" %}</button></form>
 </header>
 <div class="telaio">
-  <nav class="albero" aria-label="Server">
+  <nav class="albero" aria-label="{% translate "Server" %}">
     <ul role="tree">
       <li role="treeitem" aria-expanded="true">
-        <a href="{% url 'eduwisp_dashboard:riepilogo' %}" data-frammento {% if oggetto == 'tutti' %}aria-current="page"{% endif %}>Tutti i server</a>
+        <a href="{% url 'eduwisp_dashboard:riepilogo' %}" data-frammento {% if oggetto == 'tutti' %}aria-current="page"{% endif %}>{% translate "Tutti i server" %}</a>
         <ul role="group">
         {% for r in righe %}
           <li role="treeitem"><a href="{% url 'eduwisp_dashboard:server' r.server.pk %}" data-frammento
             {% if s.pk == r.server.pk %}aria-current="page"{% endif %}>{{ r.server.nome }}{% if r.problemi %} <span class="stato rosso">!</span>{% endif %}</a></li>
         {% empty %}
-          <li class="nota">Nessun server.</li>
+          <li class="nota">{% translate "Nessun server." %}</li>
         {% endfor %}
         </ul>
       </li>

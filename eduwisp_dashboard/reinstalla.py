@@ -21,6 +21,7 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from . import raccolta
 from .models import Reinstallazione, Ruolo, StatoReinstallazione
@@ -65,7 +66,7 @@ def _iso(nome):
     """Il percorso solo se il nome è uno di quelli elencati: mai un percorso scritto a mano."""
     scelta = next((n for n in iso_disponibili() if n == nome), None)
     if scelta is None:
-        raise Errore("ISO non disponibile")
+        raise Errore(gettext("ISO non disponibile"))
     return cartella_iso() / scelta
 
 
@@ -80,18 +81,20 @@ def verifica_firma(iso):
     )
     rc, testo = _esegui("gpgv", "--keyring", str(portachiavi), f"{iso}.asc", str(iso))
     if rc:
-        raise Errore("la firma della ISO non è quella dei rilasci di EduWISP")
+        raise Errore(gettext("la firma della ISO non è quella dei rilasci di EduWISP"))
 
 
 def leggi_risposte(contenuto: bytes, server):
     if len(contenuto) > MASSIMO_RISPOSTE:
-        raise Errore("file delle risposte troppo grande")
+        raise Errore(gettext("file delle risposte troppo grande"))
     try:
         d = json.loads(contenuto.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
-        raise Errore("il file delle risposte non è JSON valido") from None
+        raise Errore(gettext("il file delle risposte non è JSON valido")) from None
     if not isinstance(d, dict) or not isinstance(d.get("macchine"), dict) or not d["macchine"]:
-        raise Errore("serve il file eduwisp.json della chiavetta, con le macchine e i loro MAC")
+        raise Errore(
+            gettext("serve il file eduwisp.json della chiavetta, con le macchine e i loro MAC")
+        )
     return d
 
 
@@ -123,17 +126,17 @@ def _sblocca_chiave(password, destinazione):
     try:
         serialization.load_ssh_private_key(origine.read_bytes(), None)
     except FileNotFoundError:
-        raise Errore("manca la chiave di reinstallazione sulla dashboard") from None
+        raise Errore(gettext("manca la chiave di reinstallazione sulla dashboard")) from None
     except (ValueError, TypeError):
         pass  # bene: è cifrata
     else:
-        raise Errore("la chiave di reinstallazione deve essere cifrata con una password")
+        raise Errore(gettext("la chiave di reinstallazione deve essere cifrata con una password"))
     try:
         k = serialization.load_ssh_private_key(origine.read_bytes(), password.encode() or None)
     except FileNotFoundError:
-        raise Errore("manca la chiave di reinstallazione sulla dashboard") from None
+        raise Errore(gettext("manca la chiave di reinstallazione sulla dashboard")) from None
     except (ValueError, TypeError):
-        raise Errore("password della chiave di reinstallazione sbagliata") from None
+        raise Errore(gettext("password della chiave di reinstallazione sbagliata")) from None
     _scrivi(
         destinazione,
         k.private_bytes(
@@ -147,23 +150,27 @@ def _sblocca_chiave(password, destinazione):
 def avvisa(utente, oggetto, testo, obbligatoria=False):
     if not getattr(utente, "email", ""):
         if obbligatoria:
-            raise Errore("l'amministratore non ha un indirizzo email: l'avviso è obbligatorio")
+            raise Errore(
+                gettext("l'amministratore non ha un indirizzo email: l'avviso è obbligatorio")
+            )
         return
     try:
         send_mail(f"[EduWISP dashboard] {oggetto}", testo, None, [utente.email])
     except Exception as e:  # noqa: BLE001
         if obbligatoria:
-            raise Errore(f"email di avviso non inviata ({e.__class__.__name__})") from None
+            raise Errore(
+                gettext("email di avviso non inviata (%(tipo)s)") % {"tipo": e.__class__.__name__}
+            ) from None
 
 
 def programma(server, utente, iso, risposte: bytes, password):
     """Controlla tutto e programma la partenza fra ATTESA. Solleva Errore se qualcosa non va."""
     if server.ruolo not in RUOLI:
-        raise Errore("il server di backup non si reinstalla dalla dashboard")
+        raise Errore(gettext("il server di backup non si reinstalla dalla dashboard"))
     if server.reinstallazioni.filter(
         stato__in=[StatoReinstallazione.IN_ATTESA, StatoReinstallazione.IN_CORSO]
     ).exists():
-        raise Errore("c'è già una reinstallazione in corso per questo server")
+        raise Errore(gettext("c'è già una reinstallazione in corso per questo server"))
     percorso = _iso(iso)
     leggi_risposte(risposte, server)
     verifica_firma(percorso)
@@ -194,7 +201,7 @@ def annulla(r, utente):
     with transaction.atomic():
         r = Reinstallazione.objects.select_for_update().get(pk=r.pk)
         if r.stato != StatoReinstallazione.IN_ATTESA:
-            raise Errore("la reinstallazione non è più annullabile")
+            raise Errore(gettext("la reinstallazione non è più annullabile"))
         r.stato, r.chiusa_da, r.messaggio = StatoReinstallazione.ANNULLATA, utente, "annullata"
         r.save(update_fields=["stato", "chiusa_da", "messaggio"])
     _cancella(r)
@@ -232,7 +239,9 @@ def esegui(r, invia=None):
     try:
         chiave = _file(r, "")
         if not chiave.exists():
-            raise Errore("chiave sbloccata non più disponibile (la dashboard si è riavviata?)")
+            raise Errore(
+                gettext("chiave sbloccata non più disponibile (la dashboard si è riavviata?)")
+            )
         iso = _iso(r.iso)
         verifica_firma(iso)
         testata = (
@@ -249,7 +258,7 @@ def esegui(r, invia=None):
             args = raccolta.comando(s, str(chiave), kh)
             d = json.loads((invia or _invia)(args, testata, iso))
         if not isinstance(d, dict) or d.get("azione") != "reinstalla":
-            raise Errore("risposta del server non valida")
+            raise Errore(gettext("risposta del server non valida"))
         r.stato = (
             StatoReinstallazione.AVVIATA
             if d.get("esito") == "avviata"

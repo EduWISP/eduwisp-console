@@ -1,8 +1,9 @@
 {% extends "eduwisp_dashboard/pagina.html" %}
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
-{% block title %}Verifica in due passaggi{% endblock %}
+{% load i18n %}
+{% block title %}{% translate "Verifica in due passaggi" %}{% endblock %}
 {% block content %}
-<h1>Serve la verifica in due passaggi</h1>
-<p>La dashboard gestisce tutti i server: si entra solo con la verifica in due passaggi attiva.</p>
-{% url 'eduwisp_users:sicurezza' as sicurezza %}{% if sicurezza %}<p><a href="{{ sicurezza }}">Attivala adesso</a></p>{% endif %}
+<h1>{% translate "Serve la verifica in due passaggi" %}</h1>
+<p>{% translate "La dashboard gestisce tutti i server: si entra solo con la verifica in due passaggi attiva." %}</p>
+{% url 'eduwisp_users:sicurezza' as sicurezza %}{% if sicurezza %}<p><a href="{{ sicurezza }}">{% translate "Attivala adesso" %}</a></p>{% endif %}
 {% endblock %}
