@@ -99,6 +99,11 @@
 <label>{% translate "Codice di verifica" %} <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
 <button type="submit">{% translate "Chiedi il certificato" %}</button></form>
 {% endif %}
+{% elif scheda == "registri" %}
+<p>{% translate "Avvisi ed errori di sistema delle ultime 24 ore, letti adesso dal server. La dashboard non ne tiene copia." %}</p>
+{% if errore %}<p class="stato rosso" role="alert">{{ errore }}</p>{% endif %}
+{% if registri %}<pre class="registri">{% for r in registri %}{{ r }}
+{% endfor %}</pre>{% elif not errore %}<p class="stato verde">{% translate "Nessun avviso nelle ultime 24 ore." %}</p>{% endif %}
 {% elif not u %}<p>{% translate "Stato mai letto." %}</p>
 {% elif not u.ok %}<p class="stato rosso">{% blocktranslate with quando=u.letta_il|date:"j M H:i" errore=u.errore %}Non raggiungibile alla lettura del {{ quando }}: {{ errore }}{% endblocktranslate %}</p>
 {% elif scheda == "riepilogo" %}

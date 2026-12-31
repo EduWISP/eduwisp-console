@@ -262,3 +262,66 @@ def test_menu_della_lingua_senza_script_nella_pagina(client, server):
     r = client.post("/i18n/setlang/", {"language": "en", "next": "/dashboard/"})
     assert r.status_code == 302
     assert '<html lang="en">' in client.get("/dashboard/").content.decode()
+
+
+def test_agente_riavvio_e_registri(monkeypatch):
+    m = agente_azione()
+    chiamate = []
+    monkeypatch.setattr(
+        m, "_esegui", lambda *a, **k: chiamate.append(a) or (0, "riga 1\n" + "x" * 900)
+    )
+    r = m.esegui(["eduwisp-azione", "riavvia"])
+    assert r["esito"] == "avviata" and chiamate[0][:3] == ("shutdown", "-r", "+1")
+    r = m.esegui(["eduwisp-azione", "registri"])
+    assert r["esito"] == "fatta" and r["righe"][0] == "riga 1" and len(r["righe"][1]) == 300
+    assert chiamate[1][:3] == ("journalctl", "-p", "warning")
+
+
+def test_riavvio_chiede_nome_e_codice(client, server, monkeypatch):
+    from eduwisp_dashboard import views
+
+    chiamate = []
+    monkeypatch.setattr(
+        raccolta,
+        "_esegui",
+        lambda a: (
+            chiamate.append(a)
+            or json.dumps({"azione": "riavvia", "esito": "avviata", "messaggio": "tra un minuto"})
+        ),
+    )
+    client.force_login(amministratore())
+    url = f"/dashboard/server/{server.pk}/azione/riavvia/"
+    assert 'name="codice"' in client.get(url).content.decode()
+    monkeypatch.setattr(views.due_passaggi, "verifica", lambda u, c: True)
+    html = client.post(url, {"nome": "altro", "codice": "123456"}).content.decode()
+    assert "il nome scritto non è quello del server" in html and chiamate == []
+    monkeypatch.setattr(views.due_passaggi, "verifica", lambda u, c: False)
+    html = client.post(url, {"nome": server.nome, "codice": "000000"}).content.decode()
+    assert "codice di verifica sbagliato" in html and chiamate == []
+    monkeypatch.setattr(views.due_passaggi, "verifica", lambda u, c: True)
+    assert client.post(url, {"nome": server.nome, "codice": "123456"}).status_code == 302
+    assert len(chiamate) == 1 and "chiave-riavvia" in " ".join(chiamate[0])
+    assert server.azioni.get().esito == "avviata"
+
+
+def test_registri_letti_e_non_salvati(client, server, monkeypatch):
+    monkeypatch.setattr(
+        raccolta,
+        "_esegui",
+        lambda a: json.dumps(
+            {
+                "azione": "registri",
+                "esito": "fatta",
+                "messaggio": "1 righe",
+                "righe": ["2026-12-31T10:00:00 family sshd[1]: avviso di prova"],
+            }
+        ),
+    )
+    client.force_login(amministratore())
+    html = client.get(f"/dashboard/server/{server.pk}/registri/").content.decode()
+    assert "avviso di prova" in html and not server.azioni.exists()
+    monkeypatch.setattr(
+        raccolta, "_esegui", lambda a: json.dumps({"azione": "stato", "esito": "fatta"})
+    )
+    html = client.get(f"/dashboard/server/{server.pk}/registri/").content.decode()
+    assert "il server ha risposto per un&#x27;altra azione" in html

@@ -50,29 +50,40 @@ class TipoAzione(models.TextChoices):
     AGGIORNA = "aggiorna", _("Aggiorna i pacchetti")
     BACKUP = "backup", _("Backup adesso")
     CERTIFICATO = "certificato", _("Ricarica il certificato")
+    RIAVVIA = "riavvia", _("Riavvia il server")
 
 
 # Quali azioni hanno senso per ogni ruolo. Il server di backup non fa backup di sé dalla
 # dashboard e il suo archivio non si tocca mai da qui (R7).
 AZIONI_PER_RUOLO = {
-    Ruolo.SERVER: [TipoAzione.AGGIORNA, TipoAzione.BACKUP, TipoAzione.CERTIFICATO],
-    Ruolo.BACKUP: [TipoAzione.AGGIORNA],
-    Ruolo.PROXY: [TipoAzione.AGGIORNA, TipoAzione.CERTIFICATO],
+    Ruolo.SERVER: [
+        TipoAzione.AGGIORNA,
+        TipoAzione.BACKUP,
+        TipoAzione.CERTIFICATO,
+        TipoAzione.RIAVVIA,
+    ],
+    Ruolo.BACKUP: [TipoAzione.AGGIORNA, TipoAzione.RIAVVIA],
+    Ruolo.PROXY: [TipoAzione.AGGIORNA, TipoAzione.CERTIFICATO, TipoAzione.RIAVVIA],
 }
 
 SPIEGAZIONE = {
-    TipoAzione.AGGIORNA: (
+    TipoAzione.AGGIORNA: _(
         "Scarica e installa gli aggiornamenti dei pacchetti, come fanno ogni notte gli "
         "aggiornamenti automatici. Il server resta acceso; se serve un riavvio, lo vedrai nel "
-        "riepilogo e lo farai tu quando la scuola è chiusa."
+        "riepilogo e potrai riavviarlo da qui quando la scuola è chiusa."
     ),
-    TipoAzione.BACKUP: (
+    TipoAzione.BACKUP: _(
         "Fa subito una copia dei dati sul server di backup, oltre a quella notturna. "
         "Nessun archivio viene cancellato."
     ),
-    TipoAzione.CERTIFICATO: (
+    TipoAzione.CERTIFICATO: _(
         "Ricarica il server web per usare il certificato appena depositato. Se la "
         "configurazione ha un errore, non ricarica niente e lo dice."
+    ),
+    TipoAzione.RIAVVIA: _(
+        "Riavvia il server tra un minuto, per esempio dopo aggiornamenti che lo chiedono. Per "
+        "qualche minuto i suoi siti non rispondono: fallo quando la scuola è chiusa. Scrivi il "
+        "nome del server e il codice di verifica."
     ),
 }
 

@@ -131,6 +131,8 @@ FILE_CHIAVI = {
     "gestione-certificato": "chiave-gestione-certificato",
     "gestione-backup": "chiave-gestione-backup",
     "gestione-collega": "chiave-gestione-collega",
+    "riavvia": "chiave-riavvia",
+    "registri": "chiave-registri",
 }
 
 
@@ -169,6 +171,19 @@ def leggi(server, esegui=None) -> Lettura:
 
 
 ESITI = {"avviata", "fatta", "non disponibile", "errore"}
+RIGHE_REGISTRI = 80
+
+
+def leggi_registri(server, esegui=None):
+    """Avvisi ed errori delle ultime 24 ore, letti al momento con la chiave «registri».
+    Non si salvano: la dashboard gestisce i server ma non tiene copia di quello che vi succede."""
+    d = json.loads(_collega(server, "registri", esegui))
+    if not isinstance(d, dict) or d.get("azione") != "registri":
+        raise ValueError("il server ha risposto per un'altra azione")
+    if d.get("esito") != "fatta":
+        raise ValueError(_testo(d.get("messaggio"), 300) or "lettura non riuscita")
+    righe = d.get("righe") if isinstance(d.get("righe"), list) else []
+    return [_testo(r, 300) for r in righe[-RIGHE_REGISTRI:]]
 
 
 def esegui_azione(server, tipo, utente, esegui=None) -> Azione:
