@@ -4,6 +4,11 @@
 <p>{{ spiegazione }}</p>
 <form class="conferma" method="post" action="{% url 'eduwisp_dashboard:azione' s.pk tipo %}">
   {% csrf_token %}
-  <button type="submit">{% blocktranslate with azione=nome_azione|lower nome=s.nome %}Conferma: {{ azione }} su {{ nome }}{% endblocktranslate %}</button>
+  {% if errore %}<p class="stato rosso">{{ errore }}</p>{% endif %}
+  {% if conferma_forte %}
+  <label>{% blocktranslate with nome=s.nome %}Per confermare scrivi il nome del server: {{ nome }}{% endblocktranslate %} <input name="nome" autocomplete="off" required></label>
+  <label>{% translate "Codice di verifica in due passaggi" %} <input name="codice" inputmode="numeric" autocomplete="one-time-code" required></label>
+  {% endif %}
+  <button type="submit"{% if conferma_forte %} class="pericolo"{% endif %}>{% blocktranslate with azione=nome_azione|lower nome=s.nome %}Conferma: {{ azione }} su {{ nome }}{% endblocktranslate %}</button>
   <a href="{% url 'eduwisp_dashboard:server_scheda' s.pk 'azioni' %}">{% translate "Annulla" %}</a>
 </form>

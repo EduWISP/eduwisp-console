@@ -41,6 +41,7 @@ SCHEDE_SERVER = [
     ("backup", "Backup"),
     ("certificati", "Certificati"),
     ("gestione", "Gestione"),
+    ("registri", "Registri"),
     ("azioni", "Azioni"),
 ]
 
@@ -101,7 +102,12 @@ def server(request, pk, scheda="riepilogo", errore=""):
     if scheda not in dict(_schede(s)):
         raise Http404
     u = s.ultima
-    siti, errore_siti, autorizzati = [], "", []
+    siti, errore_siti, autorizzati, registri = [], "", [], []
+    if scheda == "registri":
+        try:
+            registri = raccolta.leggi_registri(s)
+        except Exception as e:  # noqa: BLE001 - l'errore si mostra nella scheda
+            errore_siti = str(e)[:300]
     if scheda == "gestione" and "proxy" in gestione.disponibili(s):
         try:
             siti = gestione.siti_proxy(s)
@@ -126,6 +132,7 @@ def server(request, pk, scheda="riepilogo", errore=""):
             "funzioni": gestione.disponibili(s),
             "siti": siti,
             "autorizzati": autorizzati,
+            "registri": registri,
             "ha_backup": gestione.il_backup() is not None,
             "errore": errore or errore_siti,
             "azioni": [(t, TipoAzione(t).label) for t in AZIONI_PER_RUOLO.get(s.ruolo, [])],
@@ -148,7 +155,23 @@ def azione(request, pk, tipo):
     s = get_object_or_404(Server, pk=pk, attivo=True)
     if tipo not in AZIONI_PER_RUOLO.get(s.ruolo, []):
         raise Http404
-    if request.method == "POST":
+    errore = ""
+    if request.method == "POST" and tipo == TipoAzione.RIAVVIA:
+        # Il riavvio spegne i siti per qualche minuto: nome scritto a mano e codice nuovo.
+        try:
+            if request.POST.get("nome", "").strip() != s.nome:
+                raise gestione.Errore(gettext("il nome scritto non è quello del server"))
+            _codice_giusto(request.user, request.POST.get("codice", ""))
+        except gestione.Errore as e:
+            errore = str(e)
+            record(
+                Action.DASHBOARD_ACTION,
+                actor=request.user,
+                azione="riavvia rifiutata",
+                server=s.nome,
+                motivo=errore,
+            )
+    if request.method == "POST" and not errore:
         a = raccolta.esegui_azione(s, tipo, request.user)
         record(
             Action.DASHBOARD_ACTION,
@@ -172,6 +195,8 @@ def azione(request, pk, tipo):
             "tipo": tipo,
             "nome_azione": TipoAzione(tipo).label,
             "spiegazione": SPIEGAZIONE[TipoAzione(tipo)],
+            "conferma_forte": tipo == TipoAzione.RIAVVIA,
+            "errore": errore,
         },
     )
 
